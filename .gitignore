@@ -6,3 +6,5 @@ coverage
 .env*
 .DS_Store
 *.tsbuildinfo
+!.env.example
+apps/api/src/generated
