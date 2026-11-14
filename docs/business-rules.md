@@ -26,7 +26,9 @@
 
 - Usuário pode existir em mais de uma filial.
 - Usuário pode ter papéis diferentes em cada filial.
-- Login via e-mail.
+- Login via e-mail e senha.
+- Recuperação de senha por e-mail.
+- O mesmo e-mail pode ter contas em mais de uma empresa (uma conta por empresa).
 - O OPERATOR precisa trabalhar offline.
 - O usuário seleciona uma filial para usar o app e pode alternar entre filiais dentro do app. Toda operação é feita na filial selecionada.
 
@@ -37,6 +39,11 @@
 - Produto e marca podem ser a nível de empresa ou a nível de filial.
 - Produto a nível de empresa aparece automaticamente em todas as filiais. A filial não pode desativá-lo.
 - Produto a nível de filial pode usar marca a nível de empresa ou de filial.
+- Campos do produto: SKU, nome, marca (obrigatória), descrição, dimensões (texto livre) e imagem.
+- **SKU:**
+  - Único dentro da empresa.
+  - Opcional no cadastro. Se não for informado, o app gera um número sequencial.
+  - O número gerado é sempre maior que o maior SKU numérico da empresa, para não colidir com um SKU digitado.
 
 ### Clientes
 
@@ -63,6 +70,7 @@
 
 ### Criação e reserva
 
+- Cada pedido tem um número legível, sequencial por filial.
 - O pedido tem só quantidades (em unidades), sem preço ou valor.
 - A criação do pedido reserva a quantidade.
 - O pedido só pode ser criado com quantidade disponível para reserva.
@@ -71,6 +79,7 @@
   - Se entrar estoque antes da aprovação, o item indisponível volta a ficar disponível. O estoque é verificado no momento da aprovação.
   - Se nenhum item tiver estoque, o pedido é cancelado com justificativa automática, visível para o OPERATOR em "Meus pedidos".
 - O OPERATOR pode editar o pedido antes da aprovação.
+- Se o OPERATOR editar o pedido offline e ele for aprovado antes da sincronização, a edição é recusada e o OPERATOR é notificado.
 
 ### Fluxo de status
 
@@ -95,6 +104,7 @@ Não existe retorno parcial: o cliente recebe ou recusa o pedido inteiro.
 ### Cancelamento
 
 - O OPERATOR pode cancelar até antes da aprovação.
+- Se o OPERATOR cancelar o pedido offline e ele for aprovado antes da sincronização, o cancelamento é recusado e o OPERATOR é notificado.
 - O BACK_OFFICE pode cancelar a qualquer momento, exceto pedido já entregue.
 - O cancelamento exige justificativa e devolve os produtos ao estoque (inclusive depois da aprovação).
 
@@ -102,6 +112,48 @@ Não existe retorno parcial: o cliente recebe ou recusa o pedido inteiro.
 
 - O OPERATOR recebe push notification a cada mudança de status do pedido.
 - O BACK_OFFICE recebe push notification de pedido novo (aguardando aprovação).
+
+## Migração de dados
+
+- Os dados atuais são importados no app a partir de uma planilha Excel (`.xlsx`): filiais, grupos de filiais, marcas, produtos, estoque, clientes e usuários.
+- Quem importa: ADMIN.
+- O template é baixado do app, com cabeçalhos fixos, uma linha de exemplo por aba e listas suspensas (Filial, vinda da aba Filiais; Papel; UF).
+- As abas são processadas nesta ordem: Filiais → Marcas → Produtos → Estoque → Clientes → Usuários.
+- Coluna Filial vazia significa cadastro a nível de empresa.
+- **Tudo ou nada:** a planilha inteira é validada antes de gravar. Se houver erro, nada é gravado e o app mostra aba, linha, coluna e motivo de cada erro.
+- **Upsert:** linha cuja chave já existe atualiza o cadastro; senão, cria. Assim as filiais não precisam existir antes e a planilha pode ser reimportada.
+- A importação nunca exclui: cadastros ausentes da planilha continuam no app.
+- Imagens de produtos e marcas não vão na planilha. São enviadas depois, no app.
+
+### Abas do template
+
+`*` = obrigatório.
+
+- **Filiais** (chave: nome): Nome*, Grupo.
+  - Grupo inexistente é criado.
+- **Marcas** (chave: nome + filial): Nome*, Filial.
+- **Produtos** (chave: SKU): SKU, Nome*, Marca*, Filial, Descrição, Dimensões.
+  - A marca é buscada pelo nome, primeiro na filial do produto e depois na empresa.
+  - SKU vazio: o produto é buscado pelo nome, primeiro na filial e depois na empresa. Se não existir, é criado com SKU gerado.
+  - Renomear um produto pela planilha só funciona com o SKU preenchido.
+- **Estoque** (chave: filial + produto): Filial*, SKU, Produto, Quantidade*, Endereço, Estoque mínimo.
+  - Informe o SKU ou o nome do produto. Se os dois vierem, vale o SKU.
+  - Pelo nome, o produto é buscado primeiro na filial e depois na empresa.
+  - A quantidade importada vira o saldo do produto na filial e fica registrada no histórico de movimentações.
+  - A quantidade não pode ficar abaixo da quantidade já reservada por pedidos.
+- **Clientes** (chave: CNPJ): Filial*, CNPJ*, Razão social*, Nome fantasia, CEP, Logradouro, Número, Complemento, Bairro, Cidade, UF, Contato, Telefone, E-mail.
+- **Usuários** (chave: e-mail + filial): Nome*, E-mail*, Filial, Papel*.
+  - Uma linha por filial do usuário, já que o papel pode variar por filial.
+  - ADMIN: Filial vazia.
+  - A planilha não tem senha. Usuário novo recebe um e-mail para definir a senha (mesmo fluxo da recuperação de senha).
+
+## Volume esperado
+
+- Estimativa inicial: cerca de 10 filiais, 100 usuários e 30 pedidos por dia.
+
+## LGPD
+
+- O cliente não definiu requisitos de LGPD.
 
 ## Relatórios (futuro)
 

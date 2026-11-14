@@ -1,165 +1,156 @@
-# Technical decisions
+# Decisões técnicas
 
-Business rules live in [business-rules.md](business-rules.md).
+As regras de negócio estão em [business-rules.md](business-rules.md).
 
-## Decided
+## Decidido
 
 ### Stack
 
 - **Monorepo:** Turborepo + pnpm workspaces, Node >= 24.
 - **Lint/format:** Biome.
-- **API:** NestJS (`apps/api`) with GraphQL, schema-first. Vitest for tests.
-- **Validation:** Zod.
-- **GraphQL contract:**
-  - `.graphql` SDL files are the single source of truth.
-  - NestJS loads the SDL to build the GraphQL schema at runtime.
-  - GraphQL Code Generator reads the SDL and generates, into the shared package: TypeScript types for resolvers (API), typed operations for the web, and Zod schemas for inputs.
-  - The API validates inputs with the generated Zod schemas.
-  - Rules the SDL cannot express (e.g. CNPJ format) are hand-written Zod refinements in the shared package.
-- **Shared code:** shared package in the monorepo for types/schemas used by API and web.
-- **Database:** PostgreSQL, Prisma ORM with `@prisma/adapter-pg`. Local via `docker-compose.yml`.
-- **IDs:** UUID for every entity that needs an id.
-- **Web:** React + Vite (`apps/web`), shadcn/ui + Tailwind, TanStack Query.
+- **API:** NestJS (`apps/api`) com GraphQL, schema-first, driver Apollo (`@nestjs/apollo`). Vitest para testes.
+- **Validação:** Zod.
+- **Contrato GraphQL:**
+  - Os arquivos SDL `.graphql` são a única fonte de verdade.
+  - O NestJS carrega o SDL para montar o schema GraphQL em runtime.
+  - O GraphQL Code Generator lê o SDL e gera, no pacote compartilhado: tipos TypeScript para os resolvers (API), operações tipadas para o web e schemas Zod para os inputs.
+  - A API valida os inputs com os schemas Zod gerados.
+  - Regras que o SDL não expressa (ex.: formato do CNPJ) são refinamentos Zod escritos à mão no pacote compartilhado.
+- **Código compartilhado:** pacote compartilhado no monorepo com tipos/schemas usados pela API e pelo web.
+- **Banco de dados:** PostgreSQL, Prisma ORM com `@prisma/adapter-pg`. Local via `docker-compose.yml`.
+- **IDs:** UUID para toda entidade que precisa de id.
+- **Web:** React + Vite (`apps/web`), shadcn/ui + Tailwind, Apollo Client com documentos tipados gerados pelo preset `client` do GraphQL Code Generator.
 
-### Client apps
+### Apps cliente
 
-- One responsive web app, installable as a PWA. Every layout must work on web and mobile.
-- OPERATOR uses it mainly on mobile. SUPER_ADMIN, ADMIN, BRANCH_ADMIN and BACK_OFFICE use it mainly on web.
-- BACK_OFFICE receives notifications on web only. No mobile requirement.
+- Um único app web responsivo, instalável como PWA. Todo layout precisa funcionar no web e no mobile.
+- O OPERATOR usa principalmente no mobile. SUPER_ADMIN, ADMIN, BRANCH_ADMIN e BACK_OFFICE usam principalmente no web.
+- O BACK_OFFICE recebe notificações só no web. Sem requisito de mobile.
 
 ### White-label
 
-- Each tenant customizes logo, colors and app name.
-- One shared app with runtime theming.
-- One subdomain per tenant.
+- Cada tenant personaliza logo, cores e nome do app.
+- Um único app compartilhado, com tema aplicado em runtime.
+- Um subdomínio por tenant.
 
 ### Multi-tenancy
 
-- Shared tables with a `tenantId` column.
-- Tenant resolution:
-  - Before login, the subdomain identifies the tenant (login page theming and login itself).
-  - After login, `tenantId` is a JWT claim and is the source of truth for every request.
-  - The API rejects requests whose subdomain does not match the token's `tenantId`.
+- Tabelas compartilhadas com uma coluna `tenantId`.
+- Resolução do tenant:
+  - Antes do login, o subdomínio identifica o tenant (tema da página de login e o próprio login).
+  - Depois do login, `tenantId` é uma claim do JWT e é a fonte de verdade em toda requisição.
+  - A API rejeita requisições cujo subdomínio não bate com o `tenantId` do token.
+- Usuários são únicos por `(tenantId, email)`: o mesmo e-mail pode ter uma conta em cada tenant.
+- O SUPER_ADMIN usa o subdomínio `admin.`. Na tela de tenants, abre um tenant por um link que redireciona para o subdomínio do tenant.
+  - O link leva um código de uso único e curta duração, que o subdomínio do tenant troca por uma sessão.
+- O ADMIN faz login no subdomínio do tenant (`admin.` é o portal da plataforma, só para SUPER_ADMIN).
+  - Depois do login, o ADMIN cai no contexto da empresa (`branchId = null`): filiais, grupos de filiais, produtos e marcas a nível de empresa, transferências, relatórios entre filiais.
+  - O seletor de filial lista todas as filiais do tenant. Ao escolher uma, a API emite um novo token com aquele `branchId`, e o ADMIN atua nela com as permissões herdadas (aprovar pedidos, entradas de estoque etc.).
+  - Uma opção "Empresa" no seletor volta para `branchId = null`.
+  - O SUPER_ADMIN segue o mesmo fluxo depois de ser redirecionado para um tenant.
 
-### Authentication and authorization
+### Autenticação e autorização
 
-- E-mail + password.
-- In-house auth: NestJS + JWT.
-- Access token: 15 min. Refresh token: 7 days, rotated on every use.
-- JWT payload: `{ sub, tenantId, branchId, role }`.
-- Switching branch calls the API, which issues a new token for the selected branch.
-- RBAC with role inheritance per branch, via custom NestJS guards.
+- E-mail + senha.
+- Autenticação própria: NestJS + JWT.
+- Access token: 15 min. Refresh token: 7 dias, rotacionado a cada uso.
+- Payload do JWT: `{ sub, tenantId, branchId, role }`. `branchId` é `null` para SUPER_ADMIN e ADMIN.
+- Refresh token guardado em cookie `httpOnly`, host-only por subdomínio de tenant.
+  - Uma única API atende todos os tenants. Cada subdomínio de tenant encaminha `/graphql` para ela (localmente, o proxy de dev do Vite), então o browser vê a API na própria origem.
+  - Sessões de tenants diferentes nunca colidem no mesmo browser. Sem necessidade de CORS.
+  - Os cookies usam `SameSite=Lax`; a proteção contra CSRF do Apollo Server continua ligada.
+- Recuperação de senha por e-mail.
+- Trocar de filial chama a API, que emite um novo token para a filial selecionada.
+- RBAC com herança de papéis por filial, via guards customizados do NestJS.
 
-### Audit
+### Auditoria
 
-- Every user's actions are audited, including SUPER_ADMIN.
-- Stock movements are audited by the stock ledger.
-- Every other action (registrations, approvals, role changes, order status changes) goes to a separate `audit_log` table.
+- As ações de todos os usuários são auditadas, inclusive do SUPER_ADMIN.
+- Movimentações de estoque são auditadas pelo ledger de estoque.
+- Todas as outras ações (cadastros, aprovações, mudanças de papel, mudanças de status de pedido) vão para uma tabela separada `audit_log`.
 
-### Offline sync
+### Sincronização offline
 
-- **Local store:** IndexedDB via Dexie.js.
-- **App shell:** a service worker caches HTML, JS and CSS so the app opens offline.
+- **Armazenamento local:** IndexedDB via Dexie.js.
+- **App shell:** um service worker faz cache de HTML, JS e CSS para o app abrir offline.
 - **Sync down:**
-  - On branch selection, download all data of the branch: products, brands, clients, available stock.
-  - Afterwards, download only what changed since the last sync (`updatedAt > lastSyncedAt`).
-  - Deletions use soft delete (`deletedAt`) so devices learn about them.
+  - Ao selecionar a filial, baixa todos os dados dela: produtos, marcas, clientes, estoque disponível.
+  - Depois, baixa só o que mudou desde o último sync (`updatedAt > lastSyncedAt`).
+  - Exclusões usam soft delete (`deletedAt`) para os dispositivos ficarem sabendo.
 - **Sync up:**
-  - Create, edit and cancel order actions go to a local outbox queue, keyed by the client-generated order UUID.
-  - When online, the queue is sent in order. The server accepts or rejects each action.
-  - Order creation is idempotent: the client-generated UUID is the idempotency key.
-  - Sync runs when the app opens and on the `online` event (iOS has no background sync).
-- **Session:** the app works offline while the refresh token is valid. If it expires, the OPERATOR logs in again; pending outbox actions stay on the device and sync after login.
-- **Conflict:** if the OPERATOR edits an order offline and the order was approved in the meantime, the edit is discarded and the OPERATOR is notified that the order had already been approved.
-- **Eviction:** call `navigator.storage.persist()` and encourage installing the PWA to reduce the risk of the browser evicting offline data.
+  - Criar, editar e cancelar pedido vão para uma fila local (outbox), identificadas pelo UUID do pedido gerado no cliente.
+  - Quando online, a fila é enviada em ordem. O servidor aceita ou rejeita cada ação.
+  - A criação de pedido é idempotente: o UUID gerado no cliente é a chave de idempotência.
+  - O sync roda quando o app abre e no evento `online` (iOS não tem background sync).
+- **Sessão:** o app funciona offline enquanto o refresh token for válido. Se expirar, o OPERATOR faz login de novo; as ações pendentes da outbox ficam no dispositivo e sincronizam depois do login.
+- **Conflito:** se o OPERATOR editar ou cancelar um pedido offline e o pedido tiver sido aprovado nesse meio-tempo, a ação é descartada e o OPERATOR é notificado de que o pedido já tinha sido aprovado.
+- **Número do pedido:** legível, sequencial por filial, atribuído pelo servidor. Um pedido criado offline só recebe o número ao sincronizar.
+- **Eviction:** chamar `navigator.storage.persist()` e incentivar a instalação do PWA, para reduzir o risco de o browser apagar os dados offline.
 
-### Stock
+### Estoque
 
-- Stock movement ledger + balance table, updated in the same transaction.
-- Overselling prevention:
-  - Conditional atomic `UPDATE` on the balance table:
+- Ledger de movimentações de estoque + tabela de saldo, atualizados na mesma transação.
+- Prevenção de venda acima do estoque (overselling):
+  - `UPDATE` atômico condicional na tabela de saldo:
     ```sql
     UPDATE stock_balances
     SET reserved = reserved + $qty
     WHERE branch_id = $b AND product_id = $p AND on_hand - reserved >= $qty
     ```
-    0 affected rows means not enough stock.
-  - `CHECK (reserved <= on_hand)` constraint as a safety net.
-  - All items of an order are reserved in one transaction, ordered by product id to avoid deadlocks.
-  - Prisma cannot express this condition in `updateMany`, so this query uses `$executeRaw`.
+    0 linhas afetadas significa estoque insuficiente.
+  - Constraint `CHECK (reserved <= on_hand)` como rede de segurança.
+  - Todos os itens de um pedido são reservados em uma transação, ordenados por id do produto para evitar deadlocks.
+  - O Prisma não expressa essa condição no `updateMany`, então essa query usa `$executeRaw`.
 
-### Notifications
+### Notificações
 
-- Web Push (VAPID), sent by the API with the `web-push` library. No third-party vendor.
-- Minimum-stock alerts are sent by push.
-- On iOS, web push only works when the PWA is installed on the home screen (iOS 16.4+).
+- Web Push (VAPID), enviado pela API com a biblioteca `web-push`. Sem fornecedor terceiro.
+- Push é enviado para:
+  - Alertas de estoque mínimo, para BRANCH_ADMIN e BACK_OFFICE.
+  - Toda mudança de status do pedido, para o OPERATOR que criou o pedido.
+  - Pedidos novos (aguardando aprovação), para o BACK_OFFICE.
+  - Edições ou cancelamentos offline descartados no sync, para o OPERATOR.
+- No iOS, web push só funciona com o PWA instalado na tela de início (iOS 16.4+).
 
-### Files
+### Arquivos
 
-- Brand/product images stored in S3.
-- Upload goes directly to S3 via presigned URLs, not through GraphQL.
-- Formats: jpg, jpeg, png. Max dimensions: 1680x1050. Max file size: 4 MB.
+- Imagens de marcas/produtos guardadas no S3.
+- O upload vai direto para o S3 via presigned POST, não pelo GraphQL.
+  - A policy do POST tem uma condição `content-length-range` (máx. 4 MB) e uma condição de `Content-Type`. O S3 rejeita arquivos fora delas.
+  - O SeaweedFS interpreta `content-length-range` (verificado no código-fonte da 4.50, ainda não testado).
+  - O web também valida formato, dimensões e tamanho antes do upload, para dar retorno rápido.
+- Formatos: jpg, jpeg, png. Dimensões máximas: 1680x1050. Tamanho máximo: 4 MB.
 
-### Reports (future)
+### Importação de dados
 
-- Reports run on the main database.
+- Regras de negócio e abas do template: ver "Migração de dados" em [business-rules.md](business-rules.md).
+- O template é um `.xlsx` estático servido pelo web. As listas suspensas de Filial referenciam o intervalo da aba Filiais, então não é preciso gerar um template por tenant.
+- A API lê o arquivo enviado com ExcelJS, valida cada linha com Zod e grava tudo em uma única transação no banco.
+  - ExcelJS em vez de SheetJS (`xlsx`): o ExcelJS tem mais downloads semanais no npm (~28M contra ~15M em nov/2026), e o pacote `xlsx` no npm parou na 0.18.5; as versões novas do SheetJS só são publicadas no CDN do SheetJS.
+- Upsert por chave natural; a importação nunca exclui registros existentes.
+- Os nomes na planilha só servem para encontrar os ids durante a importação. As relações no banco sempre usam chaves estrangeiras UUID.
+- Linhas de estoque gravam uma movimentação no ledger do tipo `IMPORT`, com a diferença para o `on_hand` atual. Uma linha cujo novo `on_hand` fique abaixo de `reserved` falha na validação.
+- Usuários novos recebem um e-mail para definir a senha, reaproveitando o fluxo de token da recuperação de senha.
+- Imagens de produtos e marcas são guardadas como chave de objeto no S3 e não fazem parte da importação.
 
-### Local development
+### SKU do produto
 
-- For now, the project runs only locally.
-- Postgres and SeaweedFS run in Docker, via `docker-compose.yml` (`pnpm db:up`).
-- API and web run on the host with `pnpm dev`.
-- Tenant subdomains use `*.localhost` (e.g. `acme.localhost:5173`), which resolves to the local machine in modern browsers.
-- **Local S3:** SeaweedFS (`chrislusf/seaweedfs`), S3 API on `http://localhost:8333`.
-  - Chosen over MinIO because the MinIO Community Edition repository was archived in 2026 and stopped publishing official Docker images in 2025.
-  - Credentials come from `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` in `apps/api/.env`. Without them, SeaweedFS accepts anonymous requests.
-  - The bucket (`S3_BUCKET`) is not created automatically yet.
+- `sku` é uma coluna string, única por `(tenantId, sku)`.
+- SKUs gerados vêm de um contador por tenant (`lastSku` no tenant), incrementado de forma atômica na mesma transação do insert do produto.
+- Um SKU numérico digitado acima do contador avança o contador (`GREATEST(lastSku, manualSku)`), então os valores gerados nunca colidem com os digitados.
 
-## Deferred
+### Relatórios (futuro)
 
-Production, hosting and environments will be decided when the app is ready for the client. What was discussed so far is kept below as reference.
+- Os relatórios rodam no banco principal.
 
-### Infrastructure (previous decisions)
+### Desenvolvimento local
 
-- **Hosting:**
-  - Web: Vercel, as a Vite app (no Next.js). Wildcard domain (`*.<domain>`) for tenant subdomains.
-  - API: Render, paid instance in production (free instances sleep when idle).
-  - Database: Supabase, Postgres only (no Supabase Auth). Pooled connection at runtime, direct connection for migrations.
-  - API and database in the same region.
-- **Environments:** dev, staging, production.
-- **CI/CD:**
-  - Push to `development` deploys to dev.
-  - Push to `staging` deploys to staging.
-  - Push to `main` deploys to production.
-  - Pull requests run lint, typecheck and tests.
-- **Error tracking:** GlitchTip, self-hosted.
-- No database backup policy for now.
-
-### GlitchTip hosting
-
-- Where to run self-hosted GlitchTip? It needs a web service, a worker, Postgres and Redis.
-
-### Hosting plans
-
-Free plan limits, checked on 2026-11-14. Most figures come from third-party 2026 guides, not official pricing pages; confirm before buying.
-
-- **Vercel Hobby (free):**
-  - Personal, non-commercial use only. A SaaS for a paying client is commercial use, so production needs the Pro plan.
-  - Monthly caps: 100 GB transfer, 1M function invocations.
-  - Wildcard domains (tenant subdomains) require Vercel's nameservers (`ns1.vercel-dns.com`, `ns2.vercel-dns.com`), or delegating `_acme-challenge` to Vercel as a workaround. The wildcard does not cover the apex domain.
-- **Render free:**
-  - Web services sleep after 15 min without traffic; waking up takes ~30–60 s.
-  - 750 instance hours per month, shared by the whole workspace. When they run out, every free service is suspended until the next month.
-  - Render advises against free instances in production. Paid instances start at $7/month.
-  - Free Postgres is reported to expire after 30 days, so it is not an option for self-hosted GlitchTip.
-- **Supabase free:**
-  - 2 active projects per organization. 500 MB database per project.
-  - Projects pause after ~7 days without activity.
-  - No automatic backups.
-  - Pro: $25/month per organization, 8 GB database per project, no pausing.
-
-**Recommendation:**
-
-- Production: Vercel Pro, Render paid instance, Supabase Pro.
-- Dev and staging: Vercel Hobby is not allowed for commercial work either, so they run as preview/branch deployments in the same Vercel Pro project. Render free instances for the API. Supabase free (2 projects, accepting the inactivity pause).
-- GlitchTip: needs a paid always-on host (web, worker, Postgres, Redis); host still to be chosen.
+- Por enquanto, o projeto roda só localmente.
+- Postgres, SeaweedFS e Mailpit rodam no Docker, via `docker-compose.yml` (`pnpm db:up`).
+- API e web rodam no host com `pnpm dev`.
+- Os subdomínios de tenant usam `*.localhost` (ex.: `acme.localhost:5173`), que resolve para a máquina local nos browsers modernos.
+- **S3 local:** SeaweedFS (`chrislusf/seaweedfs`), API S3 em `http://localhost:8333`.
+  - Escolhido em vez do MinIO porque o repositório do MinIO Community Edition foi arquivado em 2026 e parou de publicar imagens Docker oficiais em 2025.
+  - As credenciais vêm de `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` em `apps/api/.env`. Sem elas, o SeaweedFS aceita requisições anônimas.
+  - O bucket (`S3_BUCKET`) ainda não é criado automaticamente.
+- **E-mail local:** o Mailpit captura todo e-mail que a API envia (ex.: recuperação de senha). SMTP em `localhost:1025`, interface web em `http://localhost:8025`. Nada é entregue em caixas de entrada reais.
