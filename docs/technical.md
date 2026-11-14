@@ -18,7 +18,7 @@ As regras de negócio estão em [business-rules.md](business-rules.md).
   - Regras que o SDL não expressa (ex.: formato do CNPJ) são refinamentos Zod escritos à mão no pacote compartilhado.
 - **Código compartilhado:** pacote compartilhado no monorepo com tipos/schemas usados pela API e pelo web.
 - **Banco de dados:** PostgreSQL, Prisma ORM com `@prisma/adapter-pg`. Local via `docker-compose.yml`.
-- **IDs:** UUID para toda entidade que precisa de id.
+- **IDs:** UUIDv7 para toda entidade que precisa de id (`@default(uuid(7))` no Prisma). Ids ordenados pelo tempo deixam os índices mais eficientes.
 - **Web:** React + Vite (`apps/web`), shadcn/ui + Tailwind, Apollo Client com documentos tipados gerados pelo preset `client` do GraphQL Code Generator.
 
 ### Apps cliente
@@ -29,9 +29,10 @@ As regras de negócio estão em [business-rules.md](business-rules.md).
 
 ### White-label
 
-- Cada tenant personaliza logo, cores e nome do app.
+- Cada tenant personaliza logo, cores e nome do app. Quem configura: ADMIN.
 - Um único app compartilhado, com tema aplicado em runtime.
-- Um subdomínio por tenant.
+- Um subdomínio por tenant, definido pelo SUPER_ADMIN ao criar o tenant.
+- Subdomínios reservados, que não podem ser de tenant: `admin`, `www`, `api`.
 
 ### Multi-tenancy
 
@@ -48,13 +49,20 @@ As regras de negócio estão em [business-rules.md](business-rules.md).
   - O seletor de filial lista todas as filiais do tenant. Ao escolher uma, a API emite um novo token com aquele `branchId`, e o ADMIN atua nela com as permissões herdadas (aprovar pedidos, entradas de estoque etc.).
   - Uma opção "Empresa" no seletor volta para `branchId = null`.
   - O SUPER_ADMIN segue o mesmo fluxo depois de ser redirecionado para um tenant.
+- Demais papéis:
+  - Usuário com uma só filial recebe, no login, um token já com o `branchId` dela. O seletor de filial não aparece.
+  - Usuário com mais de uma filial escolhe a filial depois do login e vê o seletor para alternar.
 
 ### Autenticação e autorização
 
 - E-mail + senha.
 - Autenticação própria: NestJS + JWT.
+- Senhas com hash argon2id, via `@node-rs/argon2`.
 - Access token: 15 min. Refresh token: 7 dias, rotacionado a cada uso.
-- Payload do JWT: `{ sub, tenantId, branchId, role }`. `branchId` é `null` para SUPER_ADMIN e ADMIN.
+  - Janela de tolerância: o refresh token anterior continua aceito por 30 s depois da rotação. Assim duas abas renovando ao mesmo tempo não derrubam a sessão.
+- Payload do JWT: `{ sub, tenantId, branchId, role }`.
+  - `branchId` é `null` no contexto da empresa (ADMIN e SUPER_ADMIN) e tem o id da filial quando uma filial está selecionada.
+  - `role` é o papel do usuário na filial selecionada; no contexto da empresa, ADMIN ou SUPER_ADMIN.
 - Refresh token guardado em cookie `httpOnly`, host-only por subdomínio de tenant.
   - Uma única API atende todos os tenants. Cada subdomínio de tenant encaminha `/graphql` para ela (localmente, o proxy de dev do Vite), então o browser vê a API na própria origem.
   - Sessões de tenants diferentes nunca colidem no mesmo browser. Sem necessidade de CORS.
@@ -62,6 +70,7 @@ As regras de negócio estão em [business-rules.md](business-rules.md).
 - Recuperação de senha por e-mail.
 - Trocar de filial chama a API, que emite um novo token para a filial selecionada.
 - RBAC com herança de papéis por filial, via guards customizados do NestJS.
+- Ao criar ou editar usuário, a API só aceita papéis abaixo do papel de quem executa a ação.
 
 ### Auditoria
 
@@ -85,11 +94,25 @@ As regras de negócio estão em [business-rules.md](business-rules.md).
 - **Sessão:** o app funciona offline enquanto o refresh token for válido. Se expirar, o OPERATOR faz login de novo; as ações pendentes da outbox ficam no dispositivo e sincronizam depois do login.
 - **Conflito:** se o OPERATOR editar ou cancelar um pedido offline e o pedido tiver sido aprovado nesse meio-tempo, a ação é descartada e o OPERATOR é notificado de que o pedido já tinha sido aprovado.
 - **Número do pedido:** legível, sequencial por filial, atribuído pelo servidor. Um pedido criado offline só recebe o número ao sincronizar.
+  - Contador por filial (`lastOrderNumber` na filial), incrementado de forma atômica na mesma transação do insert do pedido:
+    ```sql
+    UPDATE branches SET last_order_number = last_order_number + 1
+    WHERE id = $b RETURNING last_order_number
+    ```
 - **Eviction:** chamar `navigator.storage.persist()` e incentivar a instalação do PWA, para reduzir o risco de o browser apagar os dados offline.
 
 ### Estoque
 
 - Ledger de movimentações de estoque + tabela de saldo, atualizados na mesma transação.
+- O ledger registra toda mudança de `on_hand` e de `reserved`, com a variação de cada um. Tipos de movimentação:
+  - `ENTRY`: entrada.
+  - `MANUAL_EXIT`: saída manual (perda, quebra, ajuste).
+  - `TRANSFER_OUT` / `TRANSFER_IN`: transferência entre filiais.
+  - `RESERVE` / `RELEASE`: reserva e liberação de reserva por pedido.
+  - `ORDER_OUT`: baixa na aprovação do pedido.
+  - `ORDER_RETURN`: devolução ao estoque (cancelamento depois da aprovação ou pedido retornado).
+  - `IMPORT`: importação da planilha.
+- Saída manual e transferência usam o mesmo `UPDATE` condicional abaixo, sobre a quantidade disponível (`on_hand - reserved`).
 - Prevenção de venda acima do estoque (overselling):
   - `UPDATE` atômico condicional na tabela de saldo:
     ```sql
@@ -101,6 +124,10 @@ As regras de negócio estão em [business-rules.md](business-rules.md).
   - Constraint `CHECK (reserved <= on_hand)` como rede de segurança.
   - Todos os itens de um pedido são reservados em uma transação, ordenados por id do produto para evitar deadlocks.
   - O Prisma não expressa essa condição no `updateMany`, então essa query usa `$executeRaw`.
+- Alerta de estoque mínimo:
+  - A cada movimentação, a transação compara a quantidade disponível antes e depois com o mínimo.
+  - Só gera alerta quando a quantidade cruza o mínimo (antes >= mínimo, depois < mínimo).
+  - O push é enviado depois do commit.
 
 ### Notificações
 
@@ -114,7 +141,7 @@ As regras de negócio estão em [business-rules.md](business-rules.md).
 
 ### Arquivos
 
-- Imagens de marcas/produtos guardadas no S3.
+- Imagens de marcas/produtos guardadas no S3. O banco guarda só a chave do objeto no S3.
 - O upload vai direto para o S3 via presigned POST, não pelo GraphQL.
   - A policy do POST tem uma condição `content-length-range` (máx. 4 MB) e uma condição de `Content-Type`. O S3 rejeita arquivos fora delas.
   - O SeaweedFS interpreta `content-length-range` (verificado no código-fonte da 4.50, ainda não testado).
@@ -124,20 +151,19 @@ As regras de negócio estão em [business-rules.md](business-rules.md).
 ### Importação de dados
 
 - Regras de negócio e abas do template: ver "Migração de dados" em [business-rules.md](business-rules.md).
-- O template é um `.xlsx` estático servido pelo web. As listas suspensas de Filial referenciam o intervalo da aba Filiais, então não é preciso gerar um template por tenant.
+- O template é um `.xlsx` estático servido pelo web. As listas suspensas (Papel, UF) são fixas, então não é preciso gerar um template por tenant.
 - A API lê o arquivo enviado com ExcelJS, valida cada linha com Zod e grava tudo em uma única transação no banco.
   - ExcelJS em vez de SheetJS (`xlsx`): o ExcelJS tem mais downloads semanais no npm (~28M contra ~15M em nov/2026), e o pacote `xlsx` no npm parou na 0.18.5; as versões novas do SheetJS só são publicadas no CDN do SheetJS.
-- Upsert por chave natural; a importação nunca exclui registros existentes.
-- Os nomes na planilha só servem para encontrar os ids durante a importação. As relações no banco sempre usam chaves estrangeiras UUID.
+- Upsert pelo `code` de cada entidade; a importação nunca exclui registros existentes.
+- Os códigos na planilha só servem para encontrar os UUIDs durante a importação. As relações no banco sempre usam chaves estrangeiras UUID.
 - Linhas de estoque gravam uma movimentação no ledger do tipo `IMPORT`, com a diferença para o `on_hand` atual. Uma linha cujo novo `on_hand` fique abaixo de `reserved` falha na validação.
-- Usuários novos recebem um e-mail para definir a senha, reaproveitando o fluxo de token da recuperação de senha.
-- Imagens de produtos e marcas são guardadas como chave de objeto no S3 e não fazem parte da importação.
+- Usuários novos recebem um e-mail para definir a senha, reaproveitando o fluxo de token da recuperação de senha. Os e-mails são enviados só depois do commit da transação.
 
-### SKU do produto
+### Código (`code`)
 
-- `sku` é uma coluna string, única por `(tenantId, sku)`.
-- SKUs gerados vêm de um contador por tenant (`lastSku` no tenant), incrementado de forma atômica na mesma transação do insert do produto.
-- Um SKU numérico digitado acima do contador avança o contador (`GREATEST(lastSku, manualSku)`), então os valores gerados nunca colidem com os digitados.
+- Grupos, filiais, marcas, produtos, clientes e usuários têm uma coluna `code` (inteiro), única por `(tenantId, code)` em cada tabela.
+- O `code` é o identificador mostrado na interface e usado na importação. Internamente, tudo se relaciona pelo UUID.
+- No formulário de cadastro, o web sugere o próximo código livre (`max(code) + 1`). Se dois usuários salvarem o mesmo código ao mesmo tempo, a constraint única rejeita o segundo, que escolhe outro.
 
 ### Relatórios (futuro)
 
