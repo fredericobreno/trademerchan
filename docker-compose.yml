@@ -25,6 +25,14 @@ services:
     volumes:
       - trademerchan-s3data:/data
 
+  mailpit:
+    image: axllent/mailpit:v1.32.0
+    container_name: trademerchan-mailpit
+    restart: unless-stopped
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+
 volumes:
   trademerchan-pgdata:
     name: trademerchan-pgdata
