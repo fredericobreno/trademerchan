@@ -15,23 +15,36 @@ As regras de negócio estão em [business-rules.md](business-rules.md).
   - O NestJS carrega o SDL para montar o schema GraphQL em runtime.
   - O GraphQL Code Generator lê o SDL e gera, no pacote compartilhado: tipos TypeScript para os resolvers (API), operações tipadas para o web e schemas Zod para os inputs.
   - A API valida os inputs com os schemas Zod gerados.
-  - Regras que o SDL não expressa (ex.: formato do CNPJ) são refinamentos Zod escritos à mão no pacote compartilhado.
+  - Regras que o SDL não expressa (ex.: dígito verificador do CNPJ e do CPF) são refinamentos Zod escritos à mão no pacote compartilhado.
 - **Código compartilhado:** pacote compartilhado no monorepo com tipos/schemas usados pela API e pelo web.
 - **Banco de dados:** PostgreSQL, Prisma ORM com `@prisma/adapter-pg`. Local via `docker-compose.yml`.
 - **IDs:** UUIDv7 para toda entidade que precisa de id (`@default(uuid(7))` no Prisma). Ids ordenados pelo tempo deixam os índices mais eficientes.
 - **Web:** React + Vite (`apps/web`), shadcn/ui + Tailwind, Apollo Client com documentos tipados gerados pelo preset `client` do GraphQL Code Generator.
+- **Testes E2E:** Playwright.
 
 ### Apps cliente
 
 - Um único app web responsivo, instalável como PWA. Todo layout precisa funcionar no web e no mobile.
 - O OPERATOR usa principalmente no mobile. SUPER_ADMIN, ADMIN, BRANCH_ADMIN e BACK_OFFICE usam principalmente no web.
 - O BACK_OFFICE recebe notificações só no web. Sem requisito de mobile.
+- **Idioma:** só pt-BR.
+- **Datas:**
+  - Colunas de data/hora usam `timestamptz`, que guarda o instante exato.
+  - Cálculos que dependem de onde o dia vira (filtro de pedidos por data, relatórios por dia) usam `America/Sao_Paulo`.
+  - O web exibe datas no fuso do aparelho.
 
 ### White-label
 
-- Cada tenant personaliza logo, cores e nome do app. Quem configura: ADMIN.
+- Cada tenant personaliza logo, nome do app, cor primária, cor secundária, favicon e ícone do PWA. Quem configura: ADMIN.
 - Um único app compartilhado, com tema aplicado em runtime.
+- **Modo escuro:** as cores são geradas a partir das cores escolhidas.
+  - A cor é convertida para OKLCH: o matiz se mantém e a luminosidade é ajustada para fundo escuro.
+  - A cor do texto sobre cada cor (preto ou branco) é calculada automaticamente, nos dois modos.
+- **PWA:** o `manifest.webmanifest` é gerado por tenant (nome, ícones, cores) e servido no subdomínio do tenant.
+- Os e-mails usam o logo e o nome do app do tenant.
 - Um subdomínio por tenant, definido pelo SUPER_ADMIN ao criar o tenant.
+  - Não pode ser alterado: a origem mudaria, e o PWA instalado, as assinaturas de push e a outbox (IndexedDB) ficariam presas na origem antiga.
+  - Formato: `^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$`.
 - Subdomínios reservados, que não podem ser de tenant: `admin`, `www`, `api`.
 
 ### Multi-tenancy
@@ -41,8 +54,23 @@ As regras de negócio estão em [business-rules.md](business-rules.md).
   - Antes do login, o subdomínio identifica o tenant (tema da página de login e o próprio login).
   - Depois do login, `tenantId` é uma claim do JWT e é a fonte de verdade em toda requisição.
   - A API rejeita requisições cujo subdomínio não bate com o `tenantId` do token.
+- **Isolamento: Row Level Security (RLS) no Postgres.**
+  - Toda tabela com `tenant_id` tem RLS ligado e forçado, com uma policy por tenant:
+
+    ```sql
+    ALTER TABLE products ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE products FORCE ROW LEVEL SECURITY;
+    CREATE POLICY tenant_isolation ON products
+      USING (tenant_id = current_setting('app.tenant_id')::uuid);
+    ```
+  - Uma extensão do Prisma Client (`$extends`) abre uma transação por requisição e chama `set_config('app.tenant_id', $1, true)` antes das queries. Ela não injeta `where`: quem filtra é o banco, inclusive em `$queryRaw`/`$executeRaw`.
+  - Nos inserts, a coluna `tenant_id` tem default `current_setting('app.tenant_id')::uuid`.
+  - A API conecta com um role do Postgres que não é dono das tabelas nem superuser. As migrations rodam com outro role.
+  - No login, `app.tenant_id` vem do subdomínio.
+  - O que não pertence a um tenant (tabela de empresas, usuário SUPER_ADMIN) fica fora do RLS.
 - Usuários são únicos por `(tenantId, email)`: o mesmo e-mail pode ter uma conta em cada tenant.
-- O SUPER_ADMIN usa o subdomínio `admin.`. Na tela de tenants, abre um tenant por um link que redireciona para o subdomínio do tenant.
+- Excluir tenant é soft delete (`deletedAt` na tabela de empresas). Dados e imagens no S3 são mantidos, e a API trata o tenant excluído como inexistente.
+- O SUPER_ADMIN é criado por script e usa o subdomínio `admin.`. Na tela de tenants, abre um tenant por um link que redireciona para o subdomínio do tenant.
   - O link leva um código de uso único e curta duração, que o subdomínio do tenant troca por uma sessão.
 - O ADMIN faz login no subdomínio do tenant (`admin.` é o portal da plataforma, só para SUPER_ADMIN).
   - Depois do login, o ADMIN cai no contexto da empresa (`branchId = null`): filiais, grupos de filiais, produtos e marcas a nível de empresa, transferências, relatórios entre filiais.
@@ -58,16 +86,22 @@ As regras de negócio estão em [business-rules.md](business-rules.md).
 - E-mail + senha.
 - Autenticação própria: NestJS + JWT.
 - Senhas com hash argon2id, via `@node-rs/argon2`.
+- Política de senha: mínimo de 8 caracteres, com pelo menos 1 letra maiúscula, 1 minúscula e 1 número.
+- Depois de 5 tentativas de login erradas, a conta fica bloqueada para login por 5 min.
 - Access token: 15 min. Refresh token: 7 dias, rotacionado a cada uso.
   - Janela de tolerância: o refresh token anterior continua aceito por 30 s depois da rotação. Assim duas abas renovando ao mesmo tempo não derrubam a sessão.
 - Payload do JWT: `{ sub, tenantId, branchId, role }`.
   - `branchId` é `null` no contexto da empresa (ADMIN e SUPER_ADMIN) e tem o id da filial quando uma filial está selecionada.
-  - `role` é o papel do usuário na filial selecionada; no contexto da empresa, ADMIN ou SUPER_ADMIN.
+  - `role` é o papel do usuário na filial selecionada; no contexto da empresa, ADMIN ou SUPER_ADMIN. Serve só para a interface.
+- **Checagem a cada requisição:** na mesma transação do RLS, a API lê do banco se usuário, filial e empresa estão ativos e qual o papel atual do usuário na filial. A autorização usa esse papel, não o do token.
+  - Assim desativação e troca de papel valem na próxima requisição.
+  - Custo: uma consulta indexada, menos de 1 ms. Se pesar no futuro, dá para guardar o resultado em cache na memória da API por alguns segundos.
+  - Desativar usuário, filial ou empresa também revoga os refresh tokens afetados.
 - Refresh token guardado em cookie `httpOnly`, host-only por subdomínio de tenant.
   - Uma única API atende todos os tenants. Cada subdomínio de tenant encaminha `/graphql` para ela (localmente, o proxy de dev do Vite), então o browser vê a API na própria origem.
   - Sessões de tenants diferentes nunca colidem no mesmo browser. Sem necessidade de CORS.
   - Os cookies usam `SameSite=Lax`; a proteção contra CSRF do Apollo Server continua ligada.
-- Recuperação de senha por e-mail.
+- Recuperação de senha por e-mail. O link de recuperação vale 1 h; o de primeiro acesso, 72 h. Cada link vale uma vez só, e pedir um novo invalida o anterior.
 - Trocar de filial chama a API, que emite um novo token para a filial selecionada.
 - RBAC com herança de papéis por filial, via guards customizados do NestJS.
 - Ao criar ou editar usuário, a API só aceita papéis abaixo do papel de quem executa a ação.
@@ -77,6 +111,8 @@ As regras de negócio estão em [business-rules.md](business-rules.md).
 - As ações de todos os usuários são auditadas, inclusive do SUPER_ADMIN.
 - Movimentações de estoque são auditadas pelo ledger de estoque.
 - Todas as outras ações (cadastros, aprovações, mudanças de papel, mudanças de status de pedido) vão para uma tabela separada `audit_log`.
+- O ADMIN consulta o `audit_log` em uma tela do app.
+- Ledger e `audit_log` nunca são apagados. O volume esperado é baixo (~450 linhas de ledger por dia, ~165 mil por ano).
 
 ### Sincronização offline
 
@@ -85,20 +121,28 @@ As regras de negócio estão em [business-rules.md](business-rules.md).
 - **Sync down:**
   - Ao selecionar a filial, baixa todos os dados dela: produtos, marcas, clientes, estoque disponível.
   - Depois, baixa só o que mudou desde o último sync (`updatedAt > lastSyncedAt`).
-  - Exclusões usam soft delete (`deletedAt`) para os dispositivos ficarem sabendo.
+  - Desativações atualizam `updatedAt`, então chegam aos dispositivos pelo sync. Exclusões usam soft delete (`deletedAt`) pelo mesmo motivo.
+  - Pedidos ("Meus pedidos") e imagens não ficam disponíveis offline.
 - **Sync up:**
   - Criar, editar e cancelar pedido vão para uma fila local (outbox), identificadas pelo UUID do pedido gerado no cliente.
   - Quando online, a fila é enviada em ordem. O servidor aceita ou rejeita cada ação.
   - A criação de pedido é idempotente: o UUID gerado no cliente é a chave de idempotência.
+  - O pedido leva a data de criação do aparelho, que é a data mostrada no pedido.
+  - O servidor aceita pedido com produto ou cliente desativado nesse meio-tempo. A aprovação é que bloqueia.
   - O sync roda quando o app abre e no evento `online` (iOS não tem background sync).
-- **Sessão:** o app funciona offline enquanto o refresh token for válido. Se expirar, o OPERATOR faz login de novo; as ações pendentes da outbox ficam no dispositivo e sincronizam depois do login.
+- **Sessão:**
+  - O app funciona offline enquanto o refresh token for válido. Se expirar, o OPERATOR faz login de novo; as ações pendentes da outbox ficam no dispositivo e sincronizam depois do login.
+  - No logout com outbox pendente, o app avisa quantas ações faltam enviar. A outbox fica no aparelho, vinculada ao usuário, e sincroniza no próximo login dele.
+  - A troca de filial exige conexão.
 - **Conflito:** se o OPERATOR editar ou cancelar um pedido offline e o pedido tiver sido aprovado nesse meio-tempo, a ação é descartada e o OPERATOR é notificado de que o pedido já tinha sido aprovado.
 - **Número do pedido:** legível, sequencial por filial, atribuído pelo servidor. Um pedido criado offline só recebe o número ao sincronizar.
   - Contador por filial (`lastOrderNumber` na filial), incrementado de forma atômica na mesma transação do insert do pedido:
+
     ```sql
     UPDATE branches SET last_order_number = last_order_number + 1
     WHERE id = $b RETURNING last_order_number
     ```
+
 - **Eviction:** chamar `navigator.storage.persist()` e incentivar a instalação do PWA, para reduzir o risco de o browser apagar os dados offline.
 
 ### Estoque
@@ -106,20 +150,23 @@ As regras de negócio estão em [business-rules.md](business-rules.md).
 - Ledger de movimentações de estoque + tabela de saldo, atualizados na mesma transação.
 - O ledger registra toda mudança de `on_hand` e de `reserved`, com a variação de cada um. Tipos de movimentação:
   - `ENTRY`: entrada.
-  - `MANUAL_EXIT`: saída manual (perda, quebra, ajuste).
+  - `MANUAL_EXIT`: saída manual (motivo configurável pelo ADMIN).
   - `TRANSFER_OUT` / `TRANSFER_IN`: transferência entre filiais.
   - `RESERVE` / `RELEASE`: reserva e liberação de reserva por pedido.
   - `ORDER_OUT`: baixa na aprovação do pedido.
   - `ORDER_RETURN`: devolução ao estoque (cancelamento depois da aprovação ou pedido retornado).
   - `IMPORT`: importação da planilha.
+- Desfazer a aprovação (Em separação → Aguardando aprovação) grava `ORDER_RETURN` e `RESERVE` para as quantidades aprovadas.
 - Saída manual e transferência usam o mesmo `UPDATE` condicional abaixo, sobre a quantidade disponível (`on_hand - reserved`).
 - Prevenção de venda acima do estoque (overselling):
   - `UPDATE` atômico condicional na tabela de saldo:
+
     ```sql
     UPDATE stock_balances
     SET reserved = reserved + $qty
     WHERE branch_id = $b AND product_id = $p AND on_hand - reserved >= $qty
     ```
+
     0 linhas afetadas significa estoque insuficiente.
   - Constraint `CHECK (reserved <= on_hand)` como rede de segurança.
   - Todos os itens de um pedido são reservados em uma transação, ordenados por id do produto para evitar deadlocks.
@@ -127,6 +174,8 @@ As regras de negócio estão em [business-rules.md](business-rules.md).
 - Alerta de estoque mínimo:
   - A cada movimentação, a transação compara a quantidade disponível antes e depois com o mínimo.
   - Só gera alerta quando a quantidade cruza o mínimo (antes >= mínimo, depois < mínimo).
+  - Na alteração do mínimo, a comparação é da quantidade disponível com o mínimo antigo e o novo.
+  - A importação segue a mesma regra.
   - O push é enviado depois do commit.
 
 ### Notificações
@@ -137,21 +186,36 @@ As regras de negócio estão em [business-rules.md](business-rules.md).
   - Toda mudança de status do pedido, para o OPERATOR que criou o pedido.
   - Pedidos novos (aguardando aprovação), para o BACK_OFFICE.
   - Edições ou cancelamentos offline descartados no sync, para o OPERATOR.
+- **Central de notificações:** toda notificação também é gravada numa tabela `notifications`, mostrada no app.
+- O usuário recebe notificações de todas as suas filiais. O payload leva o `branchId`; ao abrir uma notificação de outra filial, o web troca de filial.
+- Sem retry: falha no envio de push ou e-mail é registrada no log e descartada.
 - No iOS, web push só funciona com o PWA instalado na tela de início (iOS 16.4+).
+
+### Tempo real
+
+- GraphQL subscriptions via `graphql-ws`, suportado por `@nestjs/apollo` e pelo Apollo Client.
+- Usado na lista de pedidos do BACK_OFFICE e na central de notificações.
+- Com uma instância da API, PubSub em memória. Com mais de uma, Postgres `LISTEN/NOTIFY`, sem adicionar Redis.
+- O proxy do subdomínio do tenant precisa encaminhar WebSocket.
+- A autenticação vai no `connectionParams`. A conexão precisa tratar a expiração do access token de 15 min.
 
 ### Arquivos
 
 - Imagens de marcas/produtos guardadas no S3. O banco guarda só a chave do objeto no S3.
+- As imagens são públicas para leitura e servidas por CDN.
 - O upload vai direto para o S3 via presigned POST, não pelo GraphQL.
   - A policy do POST tem uma condição `content-length-range` (máx. 4 MB) e uma condição de `Content-Type`. O S3 rejeita arquivos fora delas.
   - O SeaweedFS interpreta `content-length-range` (verificado no código-fonte da 4.50, ainda não testado).
-  - O web também valida formato, dimensões e tamanho antes do upload, para dar retorno rápido.
+  - O web valida formato e tamanho antes do upload, para dar retorno rápido.
+  - Imagem maior que 1680x1050 é redimensionada no web antes do upload.
 - Formatos: jpg, jpeg, png. Dimensões máximas: 1680x1050. Tamanho máximo: 4 MB.
+- Sem miniaturas por enquanto.
 
 ### Importação de dados
 
 - Regras de negócio e abas do template: ver "Migração de dados" em [business-rules.md](business-rules.md).
 - O template é um `.xlsx` estático servido pelo web. As listas suspensas (Papel, UF) são fixas, então não é preciso gerar um template por tenant.
+- Arquivo de no máximo 5 MB. A importação é síncrona: quem importa espera o resultado na tela.
 - A API lê o arquivo enviado com ExcelJS, valida cada linha com Zod e grava tudo em uma única transação no banco.
   - ExcelJS em vez de SheetJS (`xlsx`): o ExcelJS tem mais downloads semanais no npm (~28M contra ~15M em nov/2026), e o pacote `xlsx` no npm parou na 0.18.5; as versões novas do SheetJS só são publicadas no CDN do SheetJS.
 - Upsert pelo `code` de cada entidade; a importação nunca exclui registros existentes.
@@ -161,13 +225,21 @@ As regras de negócio estão em [business-rules.md](business-rules.md).
 
 ### Código (`code`)
 
-- Grupos, filiais, marcas, produtos, clientes e usuários têm uma coluna `code` (inteiro), única por `(tenantId, code)` em cada tabela.
+- Grupos, filiais, marcas, produtos, clientes e usuários têm uma coluna `code` (inteiro), única por `(tenantId, code)` em cada tabela, contando os registros desativados.
+- O código de um registro desativado nunca é reaproveitado.
 - O `code` é o identificador mostrado na interface e usado na importação. Internamente, tudo se relaciona pelo UUID.
 - No formulário de cadastro, o web sugere o próximo código livre (`max(code) + 1`). Se dois usuários salvarem o mesmo código ao mesmo tempo, a constraint única rejeita o segundo, que escolhe outro.
 
 ### Relatórios (futuro)
 
 - Os relatórios rodam no banco principal.
+
+### Produção
+
+- Um único ambiente: produção.
+- E-mail: Resend.
+- Imagens: S3 com CDN.
+- Rastreio de erros: GlitchTip. Ainda não configurado.
 
 ### Desenvolvimento local
 
@@ -180,3 +252,8 @@ As regras de negócio estão em [business-rules.md](business-rules.md).
   - As credenciais vêm de `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` em `apps/api/.env`. Sem elas, o SeaweedFS aceita requisições anônimas.
   - O bucket (`S3_BUCKET`) ainda não é criado automaticamente.
 - **E-mail local:** o Mailpit captura todo e-mail que a API envia (ex.: recuperação de senha). SMTP em `localhost:1025`, interface web em `http://localhost:8025`. Nada é entregue em caixas de entrada reais.
+
+## Em aberto
+
+- Hospedagem (AWS, GCP, VPS ou outra).
+- Provedor do S3 e da CDN em produção. Depende da hospedagem.
