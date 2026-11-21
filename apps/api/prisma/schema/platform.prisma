@@ -23,3 +23,37 @@ model Tenant {
 
   @@map("tenants")
 }
+
+/// The SUPER_ADMIN, created by script. Outside RLS.
+model PlatformUser {
+  id               String                  @id @default(uuid(7)) @db.Uuid
+  name             String
+  email            String                  @unique
+  passwordHash     String                  @map("password_hash")
+  failedLoginCount Int                     @default(0) @map("failed_login_count")
+  lockedUntil      DateTime?               @map("locked_until") @db.Timestamptz(3)
+  createdAt        DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime                @updatedAt @map("updated_at") @db.Timestamptz(3)
+  refreshTokens    PlatformRefreshToken[]
+
+  @@map("platform_users")
+}
+
+/// Refresh tokens of the SUPER_ADMIN, on the portal (`tenantId` null) or
+/// inside a tenant opened through an access code.
+model PlatformRefreshToken {
+  id         String       @id @default(uuid(7)) @db.Uuid
+  userId     String       @map("user_id") @db.Uuid
+  user       PlatformUser @relation(fields: [userId], references: [id])
+  tenantId   String?      @map("tenant_id") @db.Uuid
+  tokenHash  String       @unique @map("token_hash")
+  familyId   String       @map("family_id") @db.Uuid
+  branchId   String?      @map("branch_id") @db.Uuid
+  replacedAt DateTime?    @map("replaced_at") @db.Timestamptz(3)
+  revokedAt  DateTime?    @map("revoked_at") @db.Timestamptz(3)
+  expiresAt  DateTime     @map("expires_at") @db.Timestamptz(3)
+  createdAt  DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([familyId])
+  @@map("platform_refresh_tokens")
+}

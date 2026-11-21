@@ -1,0 +1,42 @@
+enum PasswordTokenPurpose {
+  FIRST_ACCESS
+  RESET
+}
+
+/// Refresh tokens of tenant users. Rotated on every use; `familyId` groups a
+/// login session so a reused token revokes the whole family.
+model RefreshToken {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  tenantId   String    @default(dbgenerated("app_current_tenant()")) @map("tenant_id") @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  user       User      @relation(fields: [userId], references: [id])
+  tokenHash  String    @unique @map("token_hash")
+  familyId   String    @map("family_id") @db.Uuid
+  branchId   String?   @map("branch_id") @db.Uuid
+  replacedAt DateTime? @map("replaced_at") @db.Timestamptz(3)
+  revokedAt  DateTime? @map("revoked_at") @db.Timestamptz(3)
+  expiresAt  DateTime  @map("expires_at") @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([userId])
+  @@index([familyId])
+  @@map("refresh_tokens")
+}
+
+/// Single-use links: first access (72 h) and password reset (1 h).
+model PasswordToken {
+  id        String               @id @default(uuid(7)) @db.Uuid
+  tenantId  String               @default(dbgenerated("app_current_tenant()")) @map("tenant_id") @db.Uuid
+  userId    String               @map("user_id") @db.Uuid
+  user      User                 @relation(fields: [userId], references: [id])
+  tokenHash String               @unique @map("token_hash")
+  purpose   PasswordTokenPurpose
+  expiresAt DateTime             @map("expires_at") @db.Timestamptz(3)
+  usedAt    DateTime?            @map("used_at") @db.Timestamptz(3)
+  /// Set when a newer token of the same user replaced this one.
+  revokedAt DateTime?            @map("revoked_at") @db.Timestamptz(3)
+  createdAt DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([userId])
+  @@map("password_tokens")
+}

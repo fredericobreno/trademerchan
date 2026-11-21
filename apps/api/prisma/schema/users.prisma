@@ -1,0 +1,47 @@
+enum BranchRole {
+  OPERATOR
+  BACK_OFFICE
+  BRANCH_ADMIN
+}
+
+/// Account of a tenant user. ADMIN is a company-level flag, not a membership.
+model User {
+  id               String          @id @default(uuid(7)) @db.Uuid
+  tenantId         String          @default(dbgenerated("app_current_tenant()")) @map("tenant_id") @db.Uuid
+  code             Int
+  name             String
+  /// Stored lowercase.
+  email            String
+  cpf              String
+  passwordHash     String?         @map("password_hash")
+  isAdmin          Boolean         @default(false) @map("is_admin")
+  active           Boolean         @default(true)
+  deactivatedAt    DateTime?       @map("deactivated_at") @db.Timestamptz(3)
+  failedLoginCount Int             @default(0) @map("failed_login_count")
+  lockedUntil      DateTime?       @map("locked_until") @db.Timestamptz(3)
+  createdAt        DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+  memberships      Membership[]
+  refreshTokens    RefreshToken[]
+  passwordTokens   PasswordToken[]
+
+  @@unique([tenantId, code])
+  @@unique([tenantId, email])
+  @@map("users")
+}
+
+model Membership {
+  id        String     @id @default(uuid(7)) @db.Uuid
+  tenantId  String     @default(dbgenerated("app_current_tenant()")) @map("tenant_id") @db.Uuid
+  userId    String     @map("user_id") @db.Uuid
+  user      User       @relation(fields: [userId], references: [id])
+  branchId  String     @map("branch_id") @db.Uuid
+  branch    Branch     @relation(fields: [branchId], references: [id])
+  role      BranchRole
+  createdAt DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([userId, branchId])
+  @@index([branchId])
+  @@map("memberships")
+}

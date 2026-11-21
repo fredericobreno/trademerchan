@@ -1,0 +1,41 @@
+/// Branch group (for metrics). Deleting is a soft delete; its branches lose the group.
+model BranchGroup {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  tenantId  String    @default(dbgenerated("app_current_tenant()")) @map("tenant_id") @db.Uuid
+  code      Int
+  name      String
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(3)
+  branches  Branch[]
+
+  @@unique([tenantId, code])
+  @@map("branch_groups")
+}
+
+model Branch {
+  id              String       @id @default(uuid(7)) @db.Uuid
+  tenantId        String       @default(dbgenerated("app_current_tenant()")) @map("tenant_id") @db.Uuid
+  code            Int
+  name            String
+  cnpj            String?
+  zipCode         String?      @map("zip_code")
+  street          String?
+  number          String?
+  complement      String?
+  district        String?
+  city            String?
+  state           String?
+  groupId         String?      @map("group_id") @db.Uuid
+  group           BranchGroup? @relation(fields: [groupId], references: [id])
+  active          Boolean      @default(true)
+  deactivatedAt   DateTime?    @map("deactivated_at") @db.Timestamptz(3)
+  /// Per-branch order counter, incremented atomically with each order.
+  lastOrderNumber Int          @default(0) @map("last_order_number")
+  createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+  memberships     Membership[]
+
+  @@unique([tenantId, code])
+  @@map("branches")
+}
