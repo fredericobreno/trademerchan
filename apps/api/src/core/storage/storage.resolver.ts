@@ -1,4 +1,5 @@
 import { Args, Mutation, Resolver } from '@nestjs/graphql';
+import { Authenticated } from '../context/policy.js';
 import { requireContext } from '../context/request-context.js';
 import { forbidden } from '../graphql/errors.js';
 import { StorageService, type UploadKind } from './storage.service.js';
@@ -7,6 +8,7 @@ import { StorageService, type UploadKind } from './storage.service.js';
 export class StorageResolver {
   constructor(private readonly storage: StorageService) {}
 
+  @Authenticated()
   @Mutation()
   createUploadUrl(
     @Args('kind') kind: UploadKind,

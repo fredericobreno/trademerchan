@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
+import type { Role } from 'shared';
 import type { Prisma } from '../../generated/prisma/client.js';
 
 export type TenantInfo = {
@@ -14,8 +15,10 @@ export type Actor =
       userId: string;
       branchId: string | null;
       /** Current role, read from the database on every request. */
-      role: string;
+      role: Role | null;
       name: string;
+      /** SUPER_ADMIN acting inside a tenant. */
+      platformUser?: boolean;
     }
   | { kind: 'platform'; userId: string; name: string };
 

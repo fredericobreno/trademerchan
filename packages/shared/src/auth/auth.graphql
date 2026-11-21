@@ -1,0 +1,59 @@
+enum Role {
+  OPERATOR
+  BACK_OFFICE
+  BRANCH_ADMIN
+  ADMIN
+  SUPER_ADMIN
+}
+
+type AuthPayload {
+  "Short-lived access token (15 min). The refresh token goes in an httpOnly cookie."
+  accessToken: String!
+  expiresIn: Int!
+}
+
+input LoginInput {
+  email: String!
+  password: String!
+}
+
+type SessionBranch {
+  id: UUID!
+  name: String!
+  active: Boolean!
+}
+
+type SessionTenant {
+  id: UUID!
+  subdomain: String!
+  appName: String!
+}
+
+type Me {
+  id: UUID!
+  name: String!
+  email: String!
+  "True on the platform portal (SUPER_ADMIN)."
+  platform: Boolean!
+  isAdmin: Boolean!
+  tenant: SessionTenant
+  "Selected branch; null in the company context."
+  branchId: UUID
+  "Current role in the selected branch (or ADMIN in the company context)."
+  role: Role
+  "Branches the user can switch to."
+  branches: [SessionBranch!]!
+}
+
+type Query {
+  me: Me!
+}
+
+type Mutation {
+  login(input: LoginInput!): AuthPayload!
+  "Rotates the refresh token cookie and returns a new access token."
+  refreshSession: AuthPayload!
+  logout: Boolean!
+  "Null selects the company context (ADMIN only)."
+  selectBranch(branchId: UUID): AuthPayload!
+}

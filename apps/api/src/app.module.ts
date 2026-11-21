@@ -6,6 +6,7 @@ import { GraphQLModule } from './core/graphql/graphql.module.js';
 import { HealthModule } from './core/health/health.module.js';
 import { MailModule } from './core/mail/mail.module.js';
 import { StorageModule } from './core/storage/storage.module.js';
+import { AuthModule } from './features/auth/auth.module.js';
 
 @Module({
   imports: [
@@ -16,6 +17,7 @@ import { StorageModule } from './core/storage/storage.module.js';
     HealthModule,
     StorageModule,
     MailModule,
+    AuthModule,
   ],
 })
 export class AppModule {}

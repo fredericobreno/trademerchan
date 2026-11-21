@@ -23,6 +23,7 @@ const envSchema = z.object({
   SMTP_PASS: z.string().optional(),
   MAIL_FROM: z.string().default('no-reply@trademerchan.localhost'),
   APP_URL_TEMPLATE: z.string().default('http://{subdomain}.localhost:5173'),
+  JWT_SECRET: z.string().min(32),
 });
 
 export type Env = z.infer<typeof envSchema>;
