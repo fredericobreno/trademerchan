@@ -1,0 +1,79 @@
+fragment BrandFields on Brand {
+  id
+  code
+  name
+  imageKey
+  imageUrl
+  branchId
+  branchName
+  active
+  editable
+}
+
+fragment ProductFields on Product {
+  id
+  code
+  name
+  description
+  dimensions
+  imageKey
+  imageUrl
+  brandId
+  branchId
+  branchName
+  active
+  editable
+  brand {
+    id
+    name
+    active
+  }
+}
+
+query Brands($status: ActiveFilter) {
+  brands(status: $status) {
+    ...BrandFields
+  }
+}
+
+query Products($status: ActiveFilter, $search: String, $brandId: UUID) {
+  products(status: $status, search: $search, brandId: $brandId) {
+    ...ProductFields
+  }
+}
+
+mutation CreateBrand($input: BrandInput!) {
+  createBrand(input: $input) {
+    ...BrandFields
+  }
+}
+
+mutation UpdateBrand($id: UUID!, $input: BrandInput!) {
+  updateBrand(id: $id, input: $input) {
+    ...BrandFields
+  }
+}
+
+mutation SetBrandActive($id: UUID!, $active: Boolean!) {
+  setBrandActive(id: $id, active: $active) {
+    ...BrandFields
+  }
+}
+
+mutation CreateProduct($input: ProductInput!) {
+  createProduct(input: $input) {
+    ...ProductFields
+  }
+}
+
+mutation UpdateProduct($id: UUID!, $input: ProductInput!) {
+  updateProduct(id: $id, input: $input) {
+    ...ProductFields
+  }
+}
+
+mutation SetProductActive($id: UUID!, $active: Boolean!) {
+  setProductActive(id: $id, active: $active) {
+    ...ProductFields
+  }
+}

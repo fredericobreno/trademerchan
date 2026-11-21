@@ -1,0 +1,43 @@
+/// Brand of the company (branchId null) or of one branch.
+model Brand {
+  id            String    @id @default(uuid(7)) @db.Uuid
+  tenantId      String    @default(dbgenerated("app_current_tenant()")) @map("tenant_id") @db.Uuid
+  code          Int
+  name          String
+  imageKey      String?   @map("image_key")
+  branchId      String?   @map("branch_id") @db.Uuid
+  branch        Branch?   @relation(fields: [branchId], references: [id])
+  active        Boolean   @default(true)
+  deactivatedAt DateTime? @map("deactivated_at") @db.Timestamptz(3)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  products      Product[]
+
+  @@unique([tenantId, code])
+  @@index([branchId])
+  @@map("brands")
+}
+
+/// Product of the company (shows up in every branch) or of one branch.
+model Product {
+  id            String    @id @default(uuid(7)) @db.Uuid
+  tenantId      String    @default(dbgenerated("app_current_tenant()")) @map("tenant_id") @db.Uuid
+  code          Int
+  name          String
+  description   String?
+  /// Free text, e.g. "40 x 30 x 25 cm".
+  dimensions    String?
+  imageKey      String?   @map("image_key")
+  brandId       String    @map("brand_id") @db.Uuid
+  brand         Brand     @relation(fields: [brandId], references: [id])
+  branchId      String?   @map("branch_id") @db.Uuid
+  branch        Branch?   @relation(fields: [branchId], references: [id])
+  active        Boolean   @default(true)
+  deactivatedAt DateTime? @map("deactivated_at") @db.Timestamptz(3)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([tenantId, code])
+  @@index([branchId])
+  @@map("products")
+}

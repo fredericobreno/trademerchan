@@ -1,0 +1,65 @@
+type Brand {
+  id: UUID!
+  code: Int!
+  name: String!
+  imageKey: String
+  imageUrl: String
+  "Null for company brands."
+  branchId: UUID
+  branchName: String
+  active: Boolean!
+  "Whether you can edit it in the current context."
+  editable: Boolean!
+}
+
+type Product {
+  id: UUID!
+  code: Int!
+  name: String!
+  description: String
+  dimensions: String
+  imageKey: String
+  imageUrl: String
+  brandId: UUID!
+  brand: Brand!
+  "Null for company products."
+  branchId: UUID
+  branchName: String
+  active: Boolean!
+  editable: Boolean!
+}
+
+input BrandInput {
+  "Fixed after creation."
+  code: Int!
+  name: String!
+  imageKey: String
+}
+
+input ProductInput {
+  "Fixed after creation."
+  code: Int!
+  name: String!
+  brandId: UUID!
+  description: String
+  dimensions: String
+  imageKey: String
+}
+
+type Query {
+  "Company context: company brands. Branch: company and branch brands."
+  brands(status: ActiveFilter): [Brand!]!
+  "Company context: company products. Branch: company and branch products."
+  products(status: ActiveFilter, search: String, brandId: UUID): [Product!]!
+}
+
+type Mutation {
+  createBrand(input: BrandInput!): Brand!
+  updateBrand(id: UUID!, input: BrandInput!): Brand!
+  "Deactivating a brand also hides its products from new orders."
+  setBrandActive(id: UUID!, active: Boolean!): Brand!
+  createProduct(input: ProductInput!): Product!
+  updateProduct(id: UUID!, input: ProductInput!): Product!
+  "Balances, reservations and open orders stay."
+  setProductActive(id: UUID!, active: Boolean!): Product!
+}

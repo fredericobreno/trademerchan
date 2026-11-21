@@ -1,7 +1,9 @@
 import { PencilIcon, PlusIcon, SearchIcon } from 'lucide-react';
 import { type ReactNode, useMemo, useState } from 'react';
+import type { UploadKind } from 'shared/web';
 import { toast } from 'sonner';
 import { ActiveBadge, PageHeader } from '@/components/common';
+import { ImageUpload } from '@/components/image-upload';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -54,7 +56,9 @@ import { cn } from '@/lib/utils';
 export type FieldDef = {
   key: string;
   label: string;
-  type?: 'text' | 'number' | 'textarea' | 'select' | 'email' | 'cep';
+  type?: 'text' | 'number' | 'textarea' | 'select' | 'email' | 'cep' | 'image';
+  /** For `image`: where the upload goes. The form keeps `imageKey` and `imageUrl`. */
+  uploadKind?: UploadKind;
   options?: { value: string; label: string }[];
   required?: boolean;
   placeholder?: string;
@@ -306,6 +310,13 @@ export const CrudPage = <T extends Row>({
                     value={editing.item[f.key]}
                     isNew={editing.isNew}
                     error={errors[f.key]}
+                    imageUrl={
+                      editing.item.imageUrl as string | null | undefined
+                    }
+                    onImage={(img) => {
+                      set('imageKey', img?.key ?? null);
+                      set('imageUrl', img?.url ?? null);
+                    }}
                     onChange={(v) => set(f.key, v)}
                     onCep={async (cep) => {
                       try {
@@ -351,6 +362,8 @@ const FormField = ({
   value,
   isNew,
   error,
+  imageUrl,
+  onImage,
   onChange,
   onCep,
 }: {
@@ -358,13 +371,15 @@ const FormField = ({
   value: unknown;
   isNew: boolean;
   error?: string;
+  imageUrl?: string | null;
+  onImage: (img: { key: string; url: string } | null) => void;
   onChange: (v: unknown) => void;
   onCep: (cep: string) => void;
 }) => {
   const id = `f-${def.key}`;
   const readOnly = def.readOnly?.(isNew) ?? false;
   const label = `${def.label}${def.required ? ' *' : ''}`;
-  const full = def.full || def.type === 'textarea';
+  const full = def.full || def.type === 'textarea' || def.type === 'image';
 
   return (
     <Field
@@ -372,7 +387,14 @@ const FormField = ({
       data-invalid={error ? true : undefined}
     >
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      {def.type === 'select' ? (
+      {def.type === 'image' && def.uploadKind ? (
+        <ImageUpload
+          kind={def.uploadKind}
+          label={def.label}
+          value={imageUrl ?? null}
+          onChange={onImage}
+        />
+      ) : def.type === 'select' ? (
         <Select
           value={(value as string | null) ?? NONE}
           onValueChange={(v) => onChange(v === NONE ? null : v)}

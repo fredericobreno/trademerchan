@@ -1,0 +1,1 @@
+export { catalogShellRoutes } from './routes';
