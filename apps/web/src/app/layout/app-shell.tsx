@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { ROLE_LABEL } from 'shared';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -42,7 +43,9 @@ import { useSession } from '@/features/auth';
 import { useBranding } from '@/features/branding';
 import { NotificationBell } from '@/features/notifications';
 import { initials } from '@/lib/format';
+import { errorMessage } from '@/lib/graphql-errors';
 import { cn } from '@/lib/utils';
+import { InstallBanner } from '../pwa/install-banner';
 import { homeFor, navFor } from './nav';
 import { shellSlots } from './shell-slots';
 import { TenantLogo } from './tenant-logo';
@@ -129,6 +132,7 @@ export const AppShell = () => {
             ))}
           </div>
         </header>
+        <InstallBanner />
         {shellSlots.banner.map((Slot, i) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: static list
           <Slot key={i} />
@@ -171,8 +175,12 @@ const BranchSwitcher = () => {
   if (!session.isAdmin && session.branches.length <= 1) return null;
 
   const choose = async (branchId: string | null) => {
-    await session.selectBranch(branchId);
-    navigate(homeFor(null, { platform: false, branchId }));
+    try {
+      await session.selectBranch(branchId);
+      navigate(homeFor(null, { platform: false, branchId }));
+    } catch (err) {
+      toast.error(errorMessage(err));
+    }
   };
 
   return (
@@ -252,8 +260,12 @@ const UserMenu = () => {
         )}
         <DropdownMenuItem
           onClick={async () => {
-            await session.logout();
-            navigate('/login');
+            try {
+              await session.logout();
+              navigate('/login');
+            } catch (err) {
+              toast.error(errorMessage(err));
+            }
           }}
         >
           <LogOutIcon />

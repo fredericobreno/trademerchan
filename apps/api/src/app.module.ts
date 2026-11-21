@@ -15,6 +15,7 @@ import { NotificationsModule } from './features/notifications/notifications.modu
 import { OrdersModule } from './features/orders/orders.module.js';
 import { PlatformModule } from './features/platform/platform.module.js';
 import { StockModule } from './features/stock/stock.module.js';
+import { SyncModule } from './features/sync/sync.module.js';
 import { UsersModule } from './features/users/users.module.js';
 
 @Module({
@@ -36,6 +37,7 @@ import { UsersModule } from './features/users/users.module.js';
     ClientsModule,
     StockModule,
     OrdersModule,
+    SyncModule,
   ],
 })
 export class AppModule {}

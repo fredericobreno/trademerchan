@@ -5,6 +5,7 @@ import { RouterProvider } from 'react-router';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { authLink, SessionProvider } from '@/features/auth';
 import { BrandingProvider } from '@/features/branding';
+import { SyncProvider } from '@/features/sync';
 import { createApolloClient } from '@/lib/apollo';
 import { router } from './router';
 
@@ -16,7 +17,9 @@ export const App = () => {
         <TooltipProvider>
           <BrandingProvider>
             <SessionProvider>
-              <RouterProvider router={router} />
+              <SyncProvider>
+                <RouterProvider router={router} />
+              </SyncProvider>
             </SessionProvider>
           </BrandingProvider>
         </TooltipProvider>

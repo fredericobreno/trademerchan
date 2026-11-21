@@ -1,0 +1,26 @@
+query BranchSnapshot($since: DateTime) {
+  branchSnapshot(since: $since) {
+    serverTime
+    full
+    clients {
+      id
+      code
+      legalName
+      tradeName
+      district
+      city
+      active
+    }
+    products {
+      id
+      code
+      name
+      brandName
+      orderable
+    }
+    stock {
+      productId
+      available
+    }
+  }
+}

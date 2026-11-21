@@ -98,6 +98,9 @@ export const SessionContext = createContext<Session>({
 
 export const useSession = () => useContext(SessionContext);
 
+/** Checks before logging out (e.g. offline actions not sent); false aborts. */
+export const logoutGuards: Array<(userId: string) => Promise<boolean>> = [];
+
 const fromMe = (me: MeQuery['me']): State => ({
   status: 'authenticated',
   platform: me.platform,
@@ -141,8 +144,13 @@ export const SessionProvider = ({ children }: { children: ReactNode }) => {
       if (!token) {
         // Offline: keep working with the last known session.
         const cached = refreshFailedOffline() ? readCache() : null;
-        if (cached) setState(cached);
-        else lose();
+        if (cached) {
+          setState(cached);
+          return;
+        }
+        // No session: do not clear the cache (public queries like branding).
+        saveCache(null);
+        setState(ANONYMOUS);
         return;
       }
       try {
@@ -172,6 +180,8 @@ export const SessionProvider = ({ children }: { children: ReactNode }) => {
 
   const selectBranch = useCallback(
     async (branchId: string | null) => {
+      if (!navigator.onLine)
+        throw new Error('A troca de filial exige conexão.');
       const { data } = await client.mutate({
         mutation: SelectBranchDocument,
         variables: { branchId },
@@ -185,12 +195,18 @@ export const SessionProvider = ({ children }: { children: ReactNode }) => {
   );
 
   const logout = useCallback(async () => {
+    const userId = state.me?.id;
+    if (userId) {
+      for (const guard of logoutGuards) {
+        if (!(await guard(userId))) throw new Error('Saída cancelada.');
+      }
+    }
     try {
       await client.mutate({ mutation: LogoutDocument });
     } finally {
       lose();
     }
-  }, [client, lose]);
+  }, [client, lose, state.me?.id]);
 
   const value = useMemo<Session>(
     () => ({ ...state, login, selectBranch, logout, reload }),

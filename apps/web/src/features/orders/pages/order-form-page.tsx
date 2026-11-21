@@ -40,9 +40,11 @@ export const OrderFormPage = () => {
   const navigate = useNavigate();
   const offline = orderOutbox.useOffline();
   const { clients, products, loading } = orderFormSource.useData();
+  // Offline, an order opened before going offline still comes from the cache.
   const { data: existing } = useQuery(OrderDocument, {
     variables: { id: id ?? '' },
-    skip: !id || offline,
+    skip: !id,
+    fetchPolicy: offline ? 'cache-only' : 'cache-and-network',
   });
   const editing = existing?.order;
   const [create, { loading: creating }] = useMutation(CreateOrderDocument);

@@ -1,0 +1,37 @@
+type SyncClient {
+  id: UUID!
+  code: Int!
+  legalName: String!
+  tradeName: String
+  district: String
+  city: String
+  active: Boolean!
+}
+
+type SyncProduct {
+  id: UUID!
+  code: Int!
+  name: String!
+  brandName: String!
+  "False when the product or its brand is inactive."
+  orderable: Boolean!
+}
+
+type SyncStock {
+  productId: UUID!
+  available: Int!
+}
+
+type BranchSnapshot {
+  "Use as `since` in the next call."
+  serverTime: DateTime!
+  full: Boolean!
+  clients: [SyncClient!]!
+  products: [SyncProduct!]!
+  stock: [SyncStock!]!
+}
+
+type Query {
+  "Data the OPERATOR needs offline. Without `since`, everything; with it, only changes (deactivations included)."
+  branchSnapshot(since: DateTime): BranchSnapshot!
+}
