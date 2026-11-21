@@ -24,6 +24,7 @@ model User {
   memberships      Membership[]
   refreshTokens    RefreshToken[]
   passwordTokens   PasswordToken[]
+  orders           Order[]
 
   @@unique([tenantId, code])
   @@unique([tenantId, email])

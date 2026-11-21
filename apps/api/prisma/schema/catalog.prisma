@@ -36,6 +36,7 @@ model Product {
   deactivatedAt DateTime? @map("deactivated_at") @db.Timestamptz(3)
   createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  orderItems    OrderItem[]
 
   @@unique([tenantId, code])
   @@index([branchId])

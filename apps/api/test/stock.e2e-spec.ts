@@ -148,8 +148,9 @@ describe('stock (e2e)', () => {
       token: eva,
       variables: { p: products.arroz },
     });
+    // 120 on hand, 20 reserved by the seeded orders #1040 and #1041.
     expect(item.data).toMatchObject({
-      stockItem: { onHand: null, reserved: null, available: 120 },
+      stockItem: { onHand: null, reserved: null, available: 100 },
     });
     const min = await gql(
       `mutation ($p: UUID!) { setStockMinimum(productId: $p, minimum: 5) { minimum } }`,
@@ -219,7 +220,7 @@ describe('stock (e2e)', () => {
   it('never oversells when two reservations race for the last units', async () => {
     const prisma = app.get(PrismaService);
     const stock = app.get(StockService);
-    // Café in Centro: 18 on hand.
+    // Café in Centro: 18 on hand, 6 reserved by order #1040: 12 available.
     const reserve = () =>
       runWithContext({ ...emptyContext(), tenantId: SEED.tenants.aurora }, () =>
         prisma.transaction(() =>
@@ -238,7 +239,7 @@ describe('stock (e2e)', () => {
       'SELECT on_hand, reserved FROM stock_balances WHERE branch_id = $1 AND product_id = $2',
       [branches.centro, products.cafe],
     );
-    expect(rows[0]).toEqual({ on_hand: 18, reserved: 10 });
+    expect(rows[0]).toEqual({ on_hand: 18, reserved: 16 });
   });
 
   describe('transfers', () => {

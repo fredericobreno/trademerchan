@@ -422,6 +422,216 @@ const seedStock = async (db: SeedDb) => {
   }
 };
 
+const seedOrders = async (db: SeedDb) => {
+  const tenantId = SEED.tenants.aurora;
+  const branchId = SEED.branches.centro;
+  const p = SEED.products;
+  const c = SEED.clients;
+  const u = SEED.users;
+  type Item = [
+    productId: string,
+    quantity: number,
+    approved: number | null,
+    unavailable?: boolean,
+  ];
+  type Step = [
+    status: string,
+    at: string,
+    actor: string,
+    justification?: string,
+  ];
+  const orders: {
+    id: string;
+    number: number;
+    clientId: string;
+    operatorId: string;
+    status:
+      | 'AWAITING_APPROVAL'
+      | 'PICKING'
+      | 'IN_TRANSIT'
+      | 'DELIVERED'
+      | 'RETURNED'
+      | 'REJECTED';
+    note?: string;
+    items: Item[];
+    steps: Step[];
+  }[] = [
+    {
+      id: SEED.orders.o1,
+      number: 1041,
+      clientId: c.saoJose,
+      operatorId: u.diego,
+      status: 'AWAITING_APPROVAL',
+      note: 'Entregar pela manhã.',
+      items: [
+        [p.arroz, 10, null],
+        [p.feijao, 20, null],
+        [p.flocao, 5, null, true],
+      ],
+      steps: [['AWAITING_APPROVAL', '2026-11-17T11:12:00Z', 'Diego Souza']],
+    },
+    {
+      id: SEED.orders.o2,
+      number: 1040,
+      clientId: c.bomPreco,
+      operatorId: u.eva,
+      status: 'AWAITING_APPROVAL',
+      items: [
+        [p.arroz, 10, null],
+        [p.feijao, 10, null],
+        [p.cafe, 6, null],
+        [p.oleo, 10, null],
+        [p.doceDeLeite, 4, null],
+      ],
+      steps: [['AWAITING_APPROVAL', '2026-11-17T10:40:00Z', 'Eva Lima']],
+    },
+    {
+      id: SEED.orders.o3,
+      number: 1039,
+      clientId: c.doisIrmaos,
+      operatorId: u.diego,
+      status: 'PICKING',
+      items: [
+        [p.acucar, 10, 10],
+        [p.macarrao, 30, 25],
+      ],
+      steps: [
+        ['AWAITING_APPROVAL', '2026-11-16T18:05:00Z', 'Diego Souza'],
+        ['PICKING', '2026-11-16T19:00:00Z', 'Carla Mendes'],
+      ],
+    },
+    {
+      id: SEED.orders.o4,
+      number: 1038,
+      clientId: c.saoJose,
+      operatorId: u.diego,
+      status: 'IN_TRANSIT',
+      items: [[p.arroz, 15, 15]],
+      steps: [
+        ['AWAITING_APPROVAL', '2026-11-15T13:00:00Z', 'Diego Souza'],
+        ['PICKING', '2026-11-15T14:00:00Z', 'Carla Mendes'],
+        ['IN_TRANSIT', '2026-11-16T11:00:00Z', 'Carla Mendes'],
+      ],
+    },
+    {
+      id: SEED.orders.o5,
+      number: 1037,
+      clientId: c.bomPreco,
+      operatorId: u.eva,
+      status: 'DELIVERED',
+      items: [
+        [p.oleo, 20, 20],
+        [p.macarrao, 40, 40],
+      ],
+      steps: [
+        ['AWAITING_APPROVAL', '2026-11-13T12:00:00Z', 'Eva Lima'],
+        ['PICKING', '2026-11-13T13:00:00Z', 'Carla Mendes'],
+        ['IN_TRANSIT', '2026-11-13T17:00:00Z', 'Carla Mendes'],
+        ['DELIVERED', '2026-11-14T12:00:00Z', 'Carla Mendes'],
+      ],
+    },
+    {
+      id: SEED.orders.o6,
+      number: 1036,
+      clientId: c.doisIrmaos,
+      operatorId: u.diego,
+      status: 'REJECTED',
+      items: [[p.cafe, 30, null]],
+      steps: [
+        ['AWAITING_APPROVAL', '2026-11-12T14:00:00Z', 'Diego Souza'],
+        [
+          'REJECTED',
+          '2026-11-12T15:00:00Z',
+          'Carla Mendes',
+          'Cliente com pendência financeira.',
+        ],
+      ],
+    },
+    {
+      id: SEED.orders.o7,
+      number: 1035,
+      clientId: c.saoJose,
+      operatorId: u.diego,
+      status: 'RETURNED',
+      items: [[p.feijao, 10, 10]],
+      steps: [
+        ['AWAITING_APPROVAL', '2026-11-10T12:00:00Z', 'Diego Souza'],
+        ['PICKING', '2026-11-10T13:00:00Z', 'Carla Mendes'],
+        ['IN_TRANSIT', '2026-11-10T17:00:00Z', 'Carla Mendes'],
+        [
+          'RETURNED',
+          '2026-11-11T12:00:00Z',
+          'Carla Mendes',
+          'Cliente recusou: pedido em duplicidade.',
+        ],
+      ],
+    },
+  ];
+  for (const o of orders) {
+    if (await db.order.findUnique({ where: { id: o.id } })) continue;
+    await db.order.create({
+      data: {
+        id: o.id,
+        tenantId,
+        branchId,
+        number: o.number,
+        clientId: o.clientId,
+        operatorId: o.operatorId,
+        status: o.status,
+        note: o.note ?? null,
+        createdAt: new Date(o.steps[0]?.[1] ?? Date.now()),
+        items: {
+          create: o.items.map(
+            ([productId, quantity, approved, unavailable]) => ({
+              tenantId,
+              productId,
+              quantity,
+              approvedQuantity: approved,
+              unavailable: unavailable ?? false,
+            }),
+          ),
+        },
+        history: {
+          create: o.steps.map(([status, at, actorName, justification], i) => ({
+            tenantId,
+            fromStatus: i === 0 ? null : (o.steps[i - 1]?.[0] as never),
+            toStatus: status as never,
+            justification: justification ?? null,
+            actorName,
+            createdAt: new Date(at),
+          })),
+        },
+      },
+    });
+    if (o.status !== 'AWAITING_APPROVAL') continue;
+    for (const [productId, quantity, , unavailable] of o.items) {
+      if (unavailable) continue;
+      const balance = await db.stockBalance.update({
+        where: { branchId_productId: { branchId, productId } },
+        data: { reserved: { increment: quantity } },
+      });
+      await db.stockLedger.create({
+        data: {
+          tenantId,
+          branchId,
+          productId,
+          type: 'RESERVE',
+          onHandDelta: 0,
+          reservedDelta: quantity,
+          onHandAfter: balance.onHand,
+          reservedAfter: balance.reserved,
+          orderId: o.id,
+          actorName: o.steps[0]?.[2] ?? 'Sistema',
+        },
+      });
+    }
+  }
+  await db.branch.update({
+    where: { id: branchId },
+    data: { lastOrderNumber: 1041 },
+  });
+};
+
 /** Feature sections, in dependency order. */
 export const sections: Array<(db: SeedDb) => Promise<void>> = [
   seedTenants,
@@ -430,4 +640,5 @@ export const sections: Array<(db: SeedDb) => Promise<void>> = [
   seedCatalog,
   seedClients,
   seedStock,
+  seedOrders,
 ];

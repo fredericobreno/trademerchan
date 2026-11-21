@@ -131,12 +131,19 @@ export class StockQueriesService {
       select: { id: true, name: true },
     });
     const reasonName = new Map(reasons.map((r) => [r.id, r.name]));
+    const orderIds = [
+      ...new Set(rows.flatMap((r) => (r.orderId ? [r.orderId] : []))),
+    ];
+    const orders = await this.prisma.db.order.findMany({
+      where: { id: { in: orderIds } },
+      select: { id: true, number: true },
+    });
+    const orderNumber = new Map(orders.map((o) => [o.id, o.number]));
     return toPage(
       rows.map((r) => ({
         ...r,
         reasonName: r.reasonId ? (reasonName.get(r.reasonId) ?? null) : null,
-        // Filled once orders exist (orders feature).
-        orderNumber: null as number | null,
+        orderNumber: r.orderId ? (orderNumber.get(r.orderId) ?? null) : null,
       })),
       size,
     );

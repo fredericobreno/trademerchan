@@ -1,0 +1,72 @@
+enum OrderStatus {
+  AWAITING_APPROVAL
+  PICKING
+  IN_TRANSIT
+  DELIVERED
+  RETURNED
+  REJECTED
+  CANCELLED
+}
+
+/// Order of a client, created by an OPERATOR. The id comes from the device
+/// (idempotency key of the offline outbox).
+model Order {
+  id         String               @id @db.Uuid
+  tenantId   String               @default(dbgenerated("app_current_tenant()")) @map("tenant_id") @db.Uuid
+  branchId   String               @map("branch_id") @db.Uuid
+  /// Sequential per branch, assigned by the server.
+  number     Int
+  clientId   String               @map("client_id") @db.Uuid
+  client     Client               @relation(fields: [clientId], references: [id])
+  operatorId String               @map("operator_id") @db.Uuid
+  operator   User                 @relation(fields: [operatorId], references: [id])
+  status     OrderStatus          @default(AWAITING_APPROVAL)
+  note       String?
+  /// Created on the device while offline (synced later).
+  offline    Boolean              @default(false)
+  /// Creation date on the device: the date shown on the order.
+  createdAt  DateTime             @map("created_at") @db.Timestamptz(3)
+  receivedAt DateTime             @default(now()) @map("received_at") @db.Timestamptz(3)
+  updatedAt  DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
+  items      OrderItem[]
+  history    OrderStatusHistory[]
+
+  @@unique([branchId, number])
+  @@index([branchId, status])
+  @@index([clientId])
+  @@index([operatorId])
+  @@map("orders")
+}
+
+model OrderItem {
+  id               String  @id @default(uuid(7)) @db.Uuid
+  tenantId         String  @default(dbgenerated("app_current_tenant()")) @map("tenant_id") @db.Uuid
+  orderId          String  @map("order_id") @db.Uuid
+  order            Order   @relation(fields: [orderId], references: [id])
+  productId        String  @map("product_id") @db.Uuid
+  product          Product @relation(fields: [productId], references: [id])
+  quantity         Int
+  /// Set on approval (0 = not delivered).
+  approvedQuantity Int?    @map("approved_quantity")
+  /// Offline item without stock at sync: kept, without reservation.
+  unavailable      Boolean @default(false)
+
+  @@unique([orderId, productId])
+  @@map("order_items")
+}
+
+model OrderStatusHistory {
+  id            String       @id @default(uuid(7)) @db.Uuid
+  tenantId      String       @default(dbgenerated("app_current_tenant()")) @map("tenant_id") @db.Uuid
+  orderId       String       @map("order_id") @db.Uuid
+  order         Order        @relation(fields: [orderId], references: [id])
+  fromStatus    OrderStatus? @map("from_status")
+  toStatus      OrderStatus  @map("to_status")
+  justification String?
+  actorId       String?      @map("actor_id") @db.Uuid
+  actorName     String       @map("actor_name")
+  createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([orderId])
+  @@map("order_status_history")
+}

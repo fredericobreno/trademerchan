@@ -47,6 +47,15 @@ export const SEED = {
     atacadao: id(8, 5),
   },
   reasons: { perda: id(10, 1), quebra: id(10, 2), ajuste: id(10, 3) },
+  orders: {
+    o1: id(11, 1),
+    o2: id(11, 2),
+    o3: id(11, 3),
+    o4: id(11, 4),
+    o5: id(11, 5),
+    o6: id(11, 6),
+    o7: id(11, 7),
+  },
   notifications: { diegoNorte: id(9, 1), diegoCentro: id(9, 2) },
   users: {
     ana: id(5, 1),

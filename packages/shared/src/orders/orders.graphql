@@ -1,0 +1,126 @@
+enum OrderStatus {
+  AWAITING_APPROVAL
+  PICKING
+  IN_TRANSIT
+  DELIVERED
+  RETURNED
+  REJECTED
+  CANCELLED
+}
+
+type OrderItem {
+  id: UUID!
+  productId: UUID!
+  productCode: Int!
+  productName: String!
+  productActive: Boolean!
+  "Stock location in the branch; filled for BACK_OFFICE and above."
+  location: String
+  "Available now in the branch (for approval)."
+  available: Int
+  quantity: Int!
+  approvedQuantity: Int
+  "Offline item without stock at sync: kept without reservation."
+  unavailable: Boolean!
+}
+
+type OrderEvent {
+  id: UUID!
+  fromStatus: OrderStatus
+  toStatus: OrderStatus!
+  justification: String
+  actorName: String!
+  createdAt: DateTime!
+}
+
+type OrderClient {
+  id: UUID!
+  code: Int!
+  name: String!
+  active: Boolean!
+}
+
+type Order {
+  id: UUID!
+  number: Int!
+  status: OrderStatus!
+  note: String
+  offline: Boolean!
+  createdAt: DateTime!
+  client: OrderClient!
+  operatorId: UUID!
+  operatorName: String!
+  items: [OrderItem!]!
+  history: [OrderEvent!]!
+  totalUnits: Int!
+  "Whether the current user may edit or cancel it as OPERATOR."
+  editable: Boolean!
+}
+
+type OrderPage {
+  nodes: [Order!]!
+  pageInfo: PageInfo!
+}
+
+input OrderItemInput {
+  productId: UUID!
+  quantity: Int!
+}
+
+input CreateOrderInput {
+  "Generated on the device: makes the creation idempotent."
+  id: UUID!
+  clientId: UUID!
+  note: String
+  items: [OrderItemInput!]!
+  "Set by the outbox for orders created offline."
+  offline: Boolean
+  "Device creation date (offline orders)."
+  createdAt: DateTime
+}
+
+input UpdateOrderInput {
+  note: String
+  items: [OrderItemInput!]!
+  offline: Boolean
+}
+
+input OrderFilter {
+  status: OrderStatus
+  clientId: UUID
+  operatorId: UUID
+  number: Int
+  "Day boundaries in America/Sao_Paulo (YYYY-MM-DD)."
+  from: String
+  to: String
+}
+
+input ApproveItemInput {
+  productId: UUID!
+  approvedQuantity: Int!
+}
+
+type Query {
+  "OPERATOR: own orders. BACK_OFFICE and above: every order of the branch."
+  orders(filter: OrderFilter, first: Int, after: UUID): OrderPage!
+  order(id: UUID!): Order!
+  "Every order of a client in the branch (also visible to OPERATOR)."
+  clientOrders(clientId: UUID!, first: Int, after: UUID): OrderPage!
+}
+
+type Mutation {
+  createOrder(input: CreateOrderInput!): Order!
+  "Only while awaiting approval."
+  updateOrder(id: UUID!, input: UpdateOrderInput!): Order!
+  "OPERATOR: before approval. BACK_OFFICE: any non-final status."
+  cancelOrder(id: UUID!, justification: String!, offline: Boolean): Order!
+  "At least 1 item approved. Unapproved quantities release the reservation."
+  approveOrder(id: UUID!, items: [ApproveItemInput!]!): Order!
+  rejectOrder(id: UUID!, reason: String!): Order!
+  "PICKING → IN_TRANSIT → DELIVERED."
+  advanceOrder(id: UUID!): Order!
+  "IN_TRANSIT → RETURNED: the approved products go back to stock."
+  returnOrder(id: UUID!, justification: String!): Order!
+  "One step back between non-final statuses."
+  undoOrderStatus(id: UUID!): Order!
+}

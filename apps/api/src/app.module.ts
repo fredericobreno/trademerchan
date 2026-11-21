@@ -12,6 +12,7 @@ import { BrandingModule } from './features/branding/branding.module.js';
 import { CatalogModule } from './features/catalog/catalog.module.js';
 import { ClientsModule } from './features/clients/clients.module.js';
 import { NotificationsModule } from './features/notifications/notifications.module.js';
+import { OrdersModule } from './features/orders/orders.module.js';
 import { PlatformModule } from './features/platform/platform.module.js';
 import { StockModule } from './features/stock/stock.module.js';
 import { UsersModule } from './features/users/users.module.js';
@@ -34,6 +35,7 @@ import { UsersModule } from './features/users/users.module.js';
     CatalogModule,
     ClientsModule,
     StockModule,
+    OrdersModule,
   ],
 })
 export class AppModule {}
