@@ -6,6 +6,7 @@ const envSchema = z.object({
     .default('development'),
   PORT: z.coerce.number().int().positive().default(3000),
   DATABASE_URL: z.url(),
+  APP_BASE_DOMAIN: z.string().min(1).default('localhost'),
 });
 
 export type Env = z.infer<typeof envSchema>;

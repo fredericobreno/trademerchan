@@ -14,7 +14,9 @@
     "check": "biome check --write .",
     "db:up": "docker compose up -d --wait",
     "db:down": "docker compose down",
-    "typecheck": "turbo run typecheck"
+    "typecheck": "turbo run typecheck",
+    "db:setup": "pnpm --filter api db:setup",
+    "db:migrate": "pnpm --filter api db:migrate"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.5",

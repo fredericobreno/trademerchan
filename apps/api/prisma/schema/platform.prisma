@@ -1,0 +1,25 @@
+enum TenantStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+/// A company (tenant). Outside RLS: looked up by subdomain before login.
+model Tenant {
+  id             String       @id @default(uuid(7)) @db.Uuid
+  legalName      String       @map("legal_name")
+  tradeName      String       @map("trade_name")
+  cnpj           String
+  subdomain      String       @unique
+  status         TenantStatus @default(ACTIVE)
+  appName        String?      @map("app_name")
+  primaryColor   String       @default("#0f766e") @map("primary_color")
+  secondaryColor String       @default("#334155") @map("secondary_color")
+  logoKey        String?      @map("logo_key")
+  faviconKey     String?      @map("favicon_key")
+  pwaIconKey     String?      @map("pwa_icon_key")
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt      DateTime?    @map("deleted_at") @db.Timestamptz(3)
+
+  @@map("tenants")
+}

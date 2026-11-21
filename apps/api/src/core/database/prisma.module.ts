@@ -1,9 +1,21 @@
-import { Global, Module } from '@nestjs/common';
+import { Global, type MiddlewareConsumer, Module } from '@nestjs/common';
+import { APP_INTERCEPTOR } from '@nestjs/core';
+import { TransactionInterceptor } from '../context/transaction.interceptor.js';
+import { requestId } from '../request-id.middleware.js';
+import { TenancyMiddleware } from '../tenancy/tenancy.middleware.js';
 import { PrismaService } from './prisma.service.js';
 
 @Global()
 @Module({
-  providers: [PrismaService],
-  exports: [PrismaService],
+  providers: [
+    PrismaService,
+    TransactionInterceptor,
+    { provide: APP_INTERCEPTOR, useExisting: TransactionInterceptor },
+  ],
+  exports: [PrismaService, TransactionInterceptor],
 })
-export class PrismaModule {}
+export class PrismaModule {
+  configure(consumer: MiddlewareConsumer) {
+    consumer.apply(requestId, TenancyMiddleware).forRoutes('*path');
+  }
+}
