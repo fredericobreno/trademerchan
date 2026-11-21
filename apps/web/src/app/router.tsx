@@ -7,6 +7,7 @@ import {
 import { branchesShellRoutes } from '@/features/branches';
 import { brandingShellRoutes } from '@/features/branding';
 import { catalogShellRoutes } from '@/features/catalog';
+import { clientsShellRoutes } from '@/features/clients';
 import { notificationsShellRoutes } from '@/features/notifications';
 import { platformBareRoutes, platformShellRoutes } from '@/features/platform';
 import { usersShellRoutes } from '@/features/users';
@@ -23,6 +24,7 @@ const shellRoutes: RouteObject[] = [
   ...usersShellRoutes,
   ...notificationsShellRoutes,
   ...catalogShellRoutes,
+  ...clientsShellRoutes,
 ];
 
 /** Screens outside the shell (login, pick list). */

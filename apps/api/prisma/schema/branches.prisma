@@ -37,6 +37,7 @@ model Branch {
   memberships     Membership[]
   brands          Brand[]
   products        Product[]
+  clients         Client[]
 
   @@unique([tenantId, code])
   @@map("branches")

@@ -255,10 +255,110 @@ const seedCatalog = async (db: SeedDb) => {
   }
 };
 
+const seedClients = async (db: SeedDb) => {
+  const t = SEED.tenants.aurora;
+  const c = SEED.clients;
+  const { centro, norte } = SEED.branches;
+  const rows = [
+    [
+      c.saoJose,
+      1,
+      centro,
+      '23456789000195',
+      'Mercadinho São José Ltda',
+      'Mercadinho São José',
+      'Rua São José, 120',
+      'Joana',
+      '(85) 98888-1001',
+      true,
+    ],
+    [
+      c.bomPreco,
+      2,
+      centro,
+      '34567890000130',
+      'Supermercado Bom Preço Ltda',
+      'Bom Preço',
+      'Av. Bezerra de Menezes, 900',
+      'Marcos',
+      '(85) 98888-1002',
+      true,
+    ],
+    [
+      c.doisIrmaos,
+      3,
+      centro,
+      '45678901000175',
+      'Mercearia Dois Irmãos ME',
+      'Dois Irmãos',
+      'Rua Padre Mororó, 45',
+      'Paulo',
+      '(85) 98888-1003',
+      true,
+    ],
+    [
+      c.fechado,
+      4,
+      centro,
+      '56789012000100',
+      'Empório Fechado Ltda',
+      'Empório Fechado',
+      'Rua Barão do Rio Branco, 10',
+      null,
+      null,
+      false,
+    ],
+    [
+      c.atacadao,
+      5,
+      norte,
+      '67890123000116',
+      'Atacadão do Bairro Ltda',
+      'Atacadão do Bairro',
+      'Av. Mister Hull, 2000',
+      'Rita',
+      '(85) 98888-1005',
+      true,
+    ],
+  ] as const;
+  for (const [
+    id,
+    code,
+    branchId,
+    cnpj,
+    legalName,
+    tradeName,
+    street,
+    contactName,
+    phone,
+    active,
+  ] of rows) {
+    const data = {
+      id,
+      tenantId: t,
+      code,
+      branchId,
+      cnpj,
+      legalName,
+      tradeName,
+      street,
+      zipCode: '60000000',
+      district: 'Centro',
+      city: 'Fortaleza',
+      state: 'CE',
+      contactName,
+      phone,
+      active,
+    };
+    await db.client.upsert({ where: { id }, create: data, update: data });
+  }
+};
+
 /** Feature sections, in dependency order. */
 export const sections: Array<(db: SeedDb) => Promise<void>> = [
   seedTenants,
   seedBranchesAndUsers,
   seedNotifications,
   seedCatalog,
+  seedClients,
 ];

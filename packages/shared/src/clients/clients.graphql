@@ -1,0 +1,49 @@
+type Client {
+  id: UUID!
+  code: Int!
+  branchId: UUID!
+  cnpj: String!
+  legalName: String!
+  tradeName: String
+  zipCode: String
+  street: String
+  number: String
+  complement: String
+  district: String
+  city: String
+  state: String
+  contactName: String
+  phone: String
+  email: String
+  active: Boolean!
+}
+
+input ClientInput {
+  "Fixed after creation."
+  code: Int!
+  cnpj: String!
+  legalName: String!
+  tradeName: String
+  zipCode: String
+  street: String
+  number: String
+  complement: String
+  district: String
+  city: String
+  state: String
+  contactName: String
+  phone: String
+  email: String
+}
+
+type Query {
+  "Clients of the selected branch. Everyone in the branch can read them."
+  clients(status: ActiveFilter, search: String): [Client!]!
+  client(id: UUID!): Client!
+}
+
+type Mutation {
+  createClient(input: ClientInput!): Client!
+  updateClient(id: UUID!, input: ClientInput!): Client!
+  setClientActive(id: UUID!, active: Boolean!): Client!
+}

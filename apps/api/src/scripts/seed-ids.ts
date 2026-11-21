@@ -39,6 +39,13 @@ export const SEED = {
     doceDeLeite: id(7, 9),
     rapadura: id(7, 10),
   },
+  clients: {
+    saoJose: id(8, 1),
+    bomPreco: id(8, 2),
+    doisIrmaos: id(8, 3),
+    fechado: id(8, 4),
+    atacadao: id(8, 5),
+  },
   notifications: { diegoNorte: id(9, 1), diegoCentro: id(9, 2) },
   users: {
     ana: id(5, 1),

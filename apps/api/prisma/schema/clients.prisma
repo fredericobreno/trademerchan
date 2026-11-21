@@ -1,0 +1,31 @@
+/// Client (company, CNPJ only) of one branch. Never changes branch.
+model Client {
+  id            String    @id @default(uuid(7)) @db.Uuid
+  tenantId      String    @default(dbgenerated("app_current_tenant()")) @map("tenant_id") @db.Uuid
+  code          Int
+  branchId      String    @map("branch_id") @db.Uuid
+  branch        Branch    @relation(fields: [branchId], references: [id])
+  cnpj          String
+  legalName     String    @map("legal_name")
+  tradeName     String?   @map("trade_name")
+  zipCode       String?   @map("zip_code")
+  street        String?
+  number        String?
+  complement    String?
+  district      String?
+  city          String?
+  state         String?
+  contactName   String?   @map("contact_name")
+  phone         String?
+  email         String?
+  active        Boolean   @default(true)
+  deactivatedAt DateTime? @map("deactivated_at") @db.Timestamptz(3)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([tenantId, code])
+  /// One CNPJ per company: a branch cannot serve a client of another branch.
+  @@unique([tenantId, cnpj])
+  @@index([branchId])
+  @@map("clients")
+}

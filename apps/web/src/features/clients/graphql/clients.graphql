@@ -1,0 +1,49 @@
+fragment ClientFields on Client {
+  id
+  code
+  branchId
+  cnpj
+  legalName
+  tradeName
+  zipCode
+  street
+  number
+  complement
+  district
+  city
+  state
+  contactName
+  phone
+  email
+  active
+}
+
+query Clients($status: ActiveFilter, $search: String) {
+  clients(status: $status, search: $search) {
+    ...ClientFields
+  }
+}
+
+query Client($id: UUID!) {
+  client(id: $id) {
+    ...ClientFields
+  }
+}
+
+mutation CreateClient($input: ClientInput!) {
+  createClient(input: $input) {
+    ...ClientFields
+  }
+}
+
+mutation UpdateClient($id: UUID!, $input: ClientInput!) {
+  updateClient(id: $id, input: $input) {
+    ...ClientFields
+  }
+}
+
+mutation SetClientActive($id: UUID!, $active: Boolean!) {
+  setClientActive(id: $id, active: $active) {
+    ...ClientFields
+  }
+}

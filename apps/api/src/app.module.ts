@@ -10,6 +10,7 @@ import { AuthModule } from './features/auth/auth.module.js';
 import { BranchesModule } from './features/branches/branches.module.js';
 import { BrandingModule } from './features/branding/branding.module.js';
 import { CatalogModule } from './features/catalog/catalog.module.js';
+import { ClientsModule } from './features/clients/clients.module.js';
 import { NotificationsModule } from './features/notifications/notifications.module.js';
 import { PlatformModule } from './features/platform/platform.module.js';
 import { UsersModule } from './features/users/users.module.js';
@@ -30,6 +31,7 @@ import { UsersModule } from './features/users/users.module.js';
     UsersModule,
     NotificationsModule,
     CatalogModule,
+    ClientsModule,
   ],
 })
 export class AppModule {}

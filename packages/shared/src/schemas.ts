@@ -2,6 +2,7 @@ export * from './auth/auth.schemas.js';
 export * from './branches/branches.schemas.js';
 export * from './branding/branding.schemas.js';
 export * from './catalog/catalog.schemas.js';
+export * from './clients/clients.schemas.js';
 export * from './core/address.js';
 export * from './core/zod.js';
 export * from './generated/types.js';
