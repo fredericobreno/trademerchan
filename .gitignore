@@ -8,3 +8,4 @@ coverage
 *.tsbuildinfo
 !.env.example
 apps/api/src/generated
+packages/shared/src/generated

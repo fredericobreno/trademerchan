@@ -11,19 +11,37 @@
     "./server": {
       "types": "./dist/server.d.ts",
       "default": "./dist/server.js"
+    },
+    "./schemas": {
+      "types": "./dist/schemas.d.ts",
+      "default": "./dist/schemas.js"
+    },
+    "./web": {
+      "types": "./dist/generated/web.d.ts",
+      "default": "./dist/generated/web.js"
     }
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
-    "dev": "tsc -p tsconfig.build.json --watch --preserveWatchOutput",
-    "typecheck": "tsc --noEmit",
+    "codegen": "graphql-codegen --config codegen.ts",
+    "build": "pnpm codegen && tsc -p tsconfig.build.json",
+    "dev": "pnpm codegen && (graphql-codegen --config codegen.ts --watch & tsc -p tsconfig.build.json --watch --preserveWatchOutput)",
+    "typecheck": "pnpm codegen && tsc --noEmit",
     "test": "vitest run"
   },
   "devDependencies": {
+    "@graphql-codegen/cli": "8.0.0",
+    "@graphql-codegen/typed-document-node": "^8.0.0",
+    "@graphql-codegen/typescript": "7.0.1",
+    "@graphql-codegen/typescript-operations": "^7.0.1",
+    "@graphql-codegen/typescript-resolvers": "7.0.1",
     "@types/node": "^24.0.0",
     "graphql": "16.15.0",
+    "graphql-codegen-typescript-validation-schema": "0.19.0",
     "typescript": "^6.0.2",
-    "vitest": "^4.1.2",
+    "vitest": "^4.1.2"
+  },
+  "dependencies": {
+    "@graphql-typed-document-node/core": "^3.2.0",
     "zod": "4.6.7"
   }
 }
