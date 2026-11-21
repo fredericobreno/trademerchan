@@ -1,0 +1,11 @@
+mutation CreateUploadUrl($kind: UploadKind!, $contentType: String!) {
+  createUploadUrl(kind: $kind, contentType: $contentType) {
+    url
+    key
+    publicUrl
+    fields {
+      name
+      value
+    }
+  }
+}

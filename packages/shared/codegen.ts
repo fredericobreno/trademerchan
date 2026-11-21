@@ -32,8 +32,8 @@ const config: CodegenConfig = {
       },
     },
     'src/generated/web.ts': {
-      documents: ['../../apps/web/src/features/**/graphql/*.graphql'],
-      plugins: ['typescript', 'typescript-operations', 'typed-document-node'],
+      documents: ['../../apps/web/src/**/*.graphql'],
+      plugins: ['typescript-operations', 'typed-document-node'],
       config: {
         enumsAsTypes: true,
         useTypeImports: true,

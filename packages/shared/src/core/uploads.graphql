@@ -1,0 +1,25 @@
+enum UploadKind {
+  BRAND_IMAGE
+  PRODUCT_IMAGE
+  TENANT_LOGO
+  TENANT_FAVICON
+  TENANT_PWA_ICON
+}
+
+type UploadField {
+  name: String!
+  value: String!
+}
+
+"Presigned POST: send the fields plus `file` straight to `url`."
+type UploadTicket {
+  url: String!
+  fields: [UploadField!]!
+  key: String!
+  publicUrl: String!
+}
+
+type Mutation {
+  "Image upload (JPG/PNG, up to 4 MB). Store only the returned key."
+  createUploadUrl(kind: UploadKind!, contentType: String!): UploadTicket!
+}
