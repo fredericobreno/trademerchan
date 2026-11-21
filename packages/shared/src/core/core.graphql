@@ -1,0 +1,7 @@
+scalar UUID
+scalar DateTime
+
+type Query {
+  "Liveness check."
+  health: String!
+}

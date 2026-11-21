@@ -1,0 +1,26 @@
+import { join } from 'node:path';
+import { ApolloDriver, type ApolloDriverConfig } from '@nestjs/apollo';
+import { Module } from '@nestjs/common';
+import { GraphQLModule as NestGraphQLModule } from '@nestjs/graphql';
+import type { Request, Response } from 'express';
+import { schemaDir } from 'shared/server';
+import { formatError } from './format-error.js';
+import { DateTimeScalar, UUIDScalar } from './scalars.js';
+
+export type GraphQLContext = { req: Request; res: Response };
+
+@Module({
+  imports: [
+    NestGraphQLModule.forRoot<ApolloDriverConfig>({
+      driver: ApolloDriver,
+      typePaths: [join(schemaDir, '**/*.graphql')],
+      resolvers: { UUID: UUIDScalar, DateTime: DateTimeScalar },
+      context: ({ req, res }: GraphQLContext) => ({ req, res }),
+      formatError,
+      playground: false,
+      graphiql: process.env.NODE_ENV !== 'production',
+      includeStacktraceInErrorResponses: false,
+    }),
+  ],
+})
+export class GraphQLModule {}
