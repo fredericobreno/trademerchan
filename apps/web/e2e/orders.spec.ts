@@ -77,7 +77,7 @@ test('a returned order puts the stock back', async ({ page }) => {
   await login(page, PERSONAS.carla);
   await page.goto(tenantUrl('aurora', '/estoque'));
   const arroz = page.getByRole('row', { name: /Arroz branco/ });
-  const before = Number(await arroz.getByRole('cell').nth(3).innerText());
+  const before = Number(await arroz.getByRole('cell').nth(3).textContent());
 
   await page.goto(tenantUrl('aurora', '/pedidos'));
   await page.getByRole('link', { name: '#1038' }).click();
