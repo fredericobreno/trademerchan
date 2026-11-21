@@ -1,0 +1,119 @@
+enum LedgerType {
+  ENTRY
+  MANUAL_EXIT
+  TRANSFER_OUT
+  TRANSFER_IN
+  RESERVE
+  RELEASE
+  ORDER_OUT
+  ORDER_RETURN
+  IMPORT
+}
+
+type ExitReason {
+  id: UUID!
+  name: String!
+  active: Boolean!
+}
+
+type StockProduct {
+  id: UUID!
+  code: Int!
+  name: String!
+  imageUrl: String
+  brandName: String!
+  active: Boolean!
+  branchId: UUID
+}
+
+type StockItem {
+  product: StockProduct!
+  "Null for OPERATOR, who sees only the available quantity."
+  onHand: Int
+  "Null for OPERATOR."
+  reserved: Int
+  available: Int!
+  location: String
+  minimum: Int!
+  belowMinimum: Boolean!
+}
+
+type LedgerEntry {
+  id: UUID!
+  type: LedgerType!
+  onHandDelta: Int!
+  reservedDelta: Int!
+  onHandAfter: Int!
+  reservedAfter: Int!
+  orderId: UUID
+  orderNumber: Int
+  reasonName: String
+  note: String
+  actorName: String!
+  createdAt: DateTime!
+}
+
+type LedgerPage {
+  nodes: [LedgerEntry!]!
+  pageInfo: PageInfo!
+}
+
+type StockTransfer {
+  id: UUID!
+  productName: String!
+  productCode: Int!
+  fromBranchName: String!
+  toBranchName: String!
+  quantity: Int!
+  justification: String!
+  actorName: String!
+  createdAt: DateTime!
+}
+
+type StockTransferPage {
+  nodes: [StockTransfer!]!
+  pageInfo: PageInfo!
+}
+
+input StockEntryInput {
+  productId: UUID!
+  quantity: Int!
+  note: String
+}
+
+input StockExitInput {
+  productId: UUID!
+  quantity: Int!
+  reasonId: UUID!
+  justification: String!
+}
+
+input StockTransferInput {
+  productId: UUID!
+  fromBranchId: UUID!
+  toBranchId: UUID!
+  quantity: Int!
+  justification: String!
+}
+
+type Query {
+  "Stock of the selected branch."
+  stock(search: String, brandId: UUID, belowMinimum: Boolean): [StockItem!]!
+  stockItem(productId: UUID!): StockItem!
+  stockHistory(productId: UUID!, first: Int, after: UUID): LedgerPage!
+  exitReasons(status: ActiveFilter): [ExitReason!]!
+  transfers(first: Int, after: UUID): StockTransferPage!
+}
+
+type Mutation {
+  createExitReason(name: String!): ExitReason!
+  renameExitReason(id: UUID!, name: String!): ExitReason!
+  setExitReasonActive(id: UUID!, active: Boolean!): ExitReason!
+  stockEntry(input: StockEntryInput!): StockItem!
+  "Only up to the available quantity."
+  stockExit(input: StockExitInput!): StockItem!
+  setStockLocation(productId: UUID!, location: String): StockItem!
+  setStockMinimum(productId: UUID!, minimum: Int!): StockItem!
+  "Company products only; up to the available quantity at the origin."
+  transferStock(input: StockTransferInput!): StockTransfer!
+}

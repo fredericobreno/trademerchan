@@ -1,0 +1,83 @@
+/// Reasons of a manual exit. One list per company, managed by the ADMIN.
+model ExitReason {
+  id            String    @id @default(uuid(7)) @db.Uuid
+  tenantId      String    @default(dbgenerated("app_current_tenant()")) @map("tenant_id") @db.Uuid
+  name          String
+  active        Boolean   @default(true)
+  deactivatedAt DateTime? @map("deactivated_at") @db.Timestamptz(3)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([tenantId, name])
+  @@map("exit_reasons")
+}
+
+/// Quantities of a product in a branch. Created on the first movement.
+/// Available = on_hand - reserved. CHECKs live in the migration.
+model StockBalance {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  tenantId  String   @default(dbgenerated("app_current_tenant()")) @map("tenant_id") @db.Uuid
+  branchId  String   @map("branch_id") @db.Uuid
+  productId String   @map("product_id") @db.Uuid
+  onHand    Int      @default(0) @map("on_hand")
+  reserved  Int      @default(0)
+  /// Free-text location in the warehouse, set by the BACK_OFFICE.
+  location  String?
+  minimum   Int      @default(0)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([branchId, productId])
+  @@map("stock_balances")
+}
+
+enum LedgerType {
+  ENTRY
+  MANUAL_EXIT
+  TRANSFER_OUT
+  TRANSFER_IN
+  RESERVE
+  RELEASE
+  ORDER_OUT
+  ORDER_RETURN
+  IMPORT
+}
+
+/// Every change of on_hand and reserved. Never updated nor deleted.
+model StockLedger {
+  id            String     @id @default(uuid(7)) @db.Uuid
+  tenantId      String     @default(dbgenerated("app_current_tenant()")) @map("tenant_id") @db.Uuid
+  branchId      String     @map("branch_id") @db.Uuid
+  productId     String     @map("product_id") @db.Uuid
+  type          LedgerType
+  onHandDelta   Int        @map("on_hand_delta")
+  reservedDelta Int        @map("reserved_delta")
+  onHandAfter   Int        @map("on_hand_after")
+  reservedAfter Int        @map("reserved_after")
+  orderId       String?    @map("order_id") @db.Uuid
+  transferId    String?    @map("transfer_id") @db.Uuid
+  reasonId      String?    @map("reason_id") @db.Uuid
+  note          String?
+  actorId       String?    @map("actor_id") @db.Uuid
+  actorName     String     @map("actor_name")
+  createdAt     DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([branchId, productId, id(sort: Desc)])
+  @@index([orderId])
+  @@map("stock_ledger")
+}
+
+/// Immediate transfer of a company product between branches (ADMIN).
+model StockTransfer {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  tenantId      String   @default(dbgenerated("app_current_tenant()")) @map("tenant_id") @db.Uuid
+  productId     String   @map("product_id") @db.Uuid
+  fromBranchId  String   @map("from_branch_id") @db.Uuid
+  toBranchId    String   @map("to_branch_id") @db.Uuid
+  quantity      Int
+  justification String
+  actorId       String?  @map("actor_id") @db.Uuid
+  actorName     String   @map("actor_name")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@map("stock_transfers")
+}

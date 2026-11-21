@@ -354,6 +354,74 @@ const seedClients = async (db: SeedDb) => {
   }
 };
 
+const seedStock = async (db: SeedDb) => {
+  const reasons = [
+    [SEED.reasons.perda, 'Perda'],
+    [SEED.reasons.quebra, 'Quebra'],
+    [SEED.reasons.ajuste, 'Ajuste de inventário'],
+  ] as const;
+  for (const tenantId of Object.values(SEED.tenants)) {
+    for (const [id, name] of reasons) {
+      const reasonId = tenantId === SEED.tenants.aurora ? id : undefined;
+      await db.exitReason.upsert({
+        where: { tenantId_name: { tenantId, name } },
+        create: { ...(reasonId ? { id: reasonId } : {}), tenantId, name },
+        update: {},
+      });
+    }
+  }
+
+  const { centro, norte, sobral } = SEED.branches;
+  const p = SEED.products;
+  // [branch, product, on hand, minimum, location] — same as the prototype.
+  const balances = [
+    [centro, p.arroz, 120, 40, 'A-01-1'],
+    [centro, p.feijao, 80, 60, 'A-01-2'],
+    [centro, p.acucar, 45, 20, 'A-02-1'],
+    [centro, p.cafe, 18, 15, 'B-01-1'],
+    [centro, p.oleo, 60, 25, 'B-01-2'],
+    [centro, p.flocao, 0, 10, 'B-02-1'],
+    [centro, p.macarrao, 200, 50, 'C-01-1'],
+    [centro, p.leite, 12, 0, 'C-01-2'],
+    [centro, p.doceDeLeite, 30, 10, 'D-01-1'],
+    [centro, p.rapadura, 8, 10, 'D-01-2'],
+    [norte, p.arroz, 50, 20, 'R1-P1'],
+    [norte, p.feijao, 40, 20, 'R1-P2'],
+    [norte, p.acucar, 22, 10, 'R2-P1'],
+    [norte, p.cafe, 9, 10, 'R2-P2'],
+    [norte, p.oleo, 35, 10, 'R3-P1'],
+    [norte, p.macarrao, 70, 30, 'R3-P2'],
+    [sobral, p.arroz, 90, 30, 'GALPÃO 1'],
+    [sobral, p.feijao, 60, 30, 'GALPÃO 1'],
+  ] as const;
+  const tenantId = SEED.tenants.aurora;
+  for (const [branchId, productId, onHand, minimum, location] of balances) {
+    const existing = await db.stockBalance.findUnique({
+      where: { branchId_productId: { branchId, productId } },
+    });
+    if (existing) continue;
+    await db.stockBalance.create({
+      data: { tenantId, branchId, productId, onHand, minimum, location },
+    });
+    if (onHand > 0) {
+      await db.stockLedger.create({
+        data: {
+          tenantId,
+          branchId,
+          productId,
+          type: 'IMPORT',
+          onHandDelta: onHand,
+          reservedDelta: 0,
+          onHandAfter: onHand,
+          reservedAfter: 0,
+          note: 'Saldo inicial',
+          actorName: 'Importação',
+        },
+      });
+    }
+  }
+};
+
 /** Feature sections, in dependency order. */
 export const sections: Array<(db: SeedDb) => Promise<void>> = [
   seedTenants,
@@ -361,4 +429,5 @@ export const sections: Array<(db: SeedDb) => Promise<void>> = [
   seedNotifications,
   seedCatalog,
   seedClients,
+  seedStock,
 ];

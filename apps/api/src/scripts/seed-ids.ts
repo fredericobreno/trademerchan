@@ -46,6 +46,7 @@ export const SEED = {
     fechado: id(8, 4),
     atacadao: id(8, 5),
   },
+  reasons: { perda: id(10, 1), quebra: id(10, 2), ajuste: id(10, 3) },
   notifications: { diegoNorte: id(9, 1), diegoCentro: id(9, 2) },
   users: {
     ana: id(5, 1),
