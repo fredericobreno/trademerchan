@@ -10,6 +10,7 @@ import { catalogShellRoutes } from '@/features/catalog';
 import { clientsShellRoutes } from '@/features/clients';
 import { notificationsShellRoutes } from '@/features/notifications';
 import { platformBareRoutes, platformShellRoutes } from '@/features/platform';
+import { stockShellRoutes } from '@/features/stock';
 import { usersShellRoutes } from '@/features/users';
 import { AppShell } from './layout/app-shell';
 import { NotFoundPage } from './pages';
@@ -25,6 +26,7 @@ const shellRoutes: RouteObject[] = [
   ...notificationsShellRoutes,
   ...catalogShellRoutes,
   ...clientsShellRoutes,
+  ...stockShellRoutes,
 ];
 
 /** Screens outside the shell (login, pick list). */

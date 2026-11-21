@@ -1,0 +1,1 @@
+export { stockShellRoutes } from './routes';

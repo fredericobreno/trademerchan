@@ -1,0 +1,146 @@
+fragment StockItemFields on StockItem {
+  onHand
+  reserved
+  available
+  location
+  minimum
+  belowMinimum
+  product {
+    id
+    code
+    name
+    imageUrl
+    brandName
+    active
+    branchId
+  }
+}
+
+query Stock($search: String, $brandId: UUID, $belowMinimum: Boolean) {
+  stock(search: $search, brandId: $brandId, belowMinimum: $belowMinimum) {
+    ...StockItemFields
+  }
+}
+
+query StockItem($productId: UUID!) {
+  stockItem(productId: $productId) {
+    ...StockItemFields
+  }
+}
+
+query StockHistory($productId: UUID!, $first: Int, $after: UUID) {
+  stockHistory(productId: $productId, first: $first, after: $after) {
+    nodes {
+      id
+      type
+      onHandDelta
+      reservedDelta
+      onHandAfter
+      reservedAfter
+      orderId
+      orderNumber
+      reasonName
+      note
+      actorName
+      createdAt
+    }
+    pageInfo {
+      hasNextPage
+      endCursor
+    }
+  }
+}
+
+query ExitReasons($status: ActiveFilter) {
+  exitReasons(status: $status) {
+    id
+    name
+    active
+  }
+}
+
+mutation StockEntry($input: StockEntryInput!) {
+  stockEntry(input: $input) {
+    ...StockItemFields
+  }
+}
+
+mutation StockExit($input: StockExitInput!) {
+  stockExit(input: $input) {
+    ...StockItemFields
+  }
+}
+
+mutation SetStockLocation($productId: UUID!, $location: String) {
+  setStockLocation(productId: $productId, location: $location) {
+    ...StockItemFields
+  }
+}
+
+mutation SetStockMinimum($productId: UUID!, $minimum: Int!) {
+  setStockMinimum(productId: $productId, minimum: $minimum) {
+    ...StockItemFields
+  }
+}
+
+mutation CreateExitReason($name: String!) {
+  createExitReason(name: $name) {
+    id
+    name
+    active
+  }
+}
+
+mutation RenameExitReason($id: UUID!, $name: String!) {
+  renameExitReason(id: $id, name: $name) {
+    id
+    name
+    active
+  }
+}
+
+mutation SetExitReasonActive($id: UUID!, $active: Boolean!) {
+  setExitReasonActive(id: $id, active: $active) {
+    id
+    name
+    active
+  }
+}
+
+query Transfers($first: Int, $after: UUID) {
+  transfers(first: $first, after: $after) {
+    nodes {
+      id
+      productName
+      productCode
+      fromBranchName
+      toBranchName
+      quantity
+      justification
+      actorName
+      createdAt
+    }
+    pageInfo {
+      hasNextPage
+      endCursor
+    }
+  }
+}
+
+query TransferOptions {
+  products(status: ACTIVE) {
+    id
+    code
+    name
+  }
+  branches(status: ACTIVE) {
+    id
+    name
+  }
+}
+
+mutation TransferStock($input: StockTransferInput!) {
+  transferStock(input: $input) {
+    id
+  }
+}
