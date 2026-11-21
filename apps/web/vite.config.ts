@@ -1,7 +1,25 @@
+import path from 'node:path';
+import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 
+const api = process.env.API_URL ?? 'http://localhost:3000';
+
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), tailwindcss()],
+  resolve: {
+    alias: { '@': path.resolve(import.meta.dirname, './src') },
+  },
+  server: {
+    port: 5173,
+    // Tenants are served on <subdomain>.localhost.
+    allowedHosts: ['.localhost'],
+    proxy: {
+      // Keep the Host header: the API resolves the tenant from it.
+      '/graphql': { target: api, ws: true, changeOrigin: false },
+      '/manifest.webmanifest': { target: api, changeOrigin: false },
+      '/imports': { target: api, changeOrigin: false },
+    },
+  },
 });

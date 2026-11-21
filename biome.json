@@ -39,6 +39,22 @@
   },
   "overrides": [
     {
+      "includes": ["apps/*/src/components/ui/**"],
+      "linter": {
+        "rules": {
+          "a11y": "off",
+          "correctness": {
+            "useExhaustiveDependencies": "off"
+          },
+          "suspicious": {
+            "noArrayIndexKey": "off",
+            "noDocumentCookie": "off",
+            "noDoubleEquals": "off"
+          }
+        }
+      }
+    },
+    {
       "includes": ["apps/api/**"],
       "linter": {
         "rules": {
@@ -48,5 +64,10 @@
         }
       }
     }
-  ]
+  ],
+  "css": {
+    "parser": {
+      "tailwindDirectives": true
+    }
+  }
 }
