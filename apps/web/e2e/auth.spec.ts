@@ -12,7 +12,10 @@ test.describe('login and session', () => {
   });
 
   test('shows the error for a wrong password', async ({ page }) => {
-    await login(page, PERSONAS.hugo, { password: 'Errada123' });
+    await login(page, PERSONAS.hugo, {
+      password: 'Errada123',
+      expectSuccess: false,
+    });
     await expect(page.getByText('E-mail ou senha inválidos.')).toBeVisible();
   });
 

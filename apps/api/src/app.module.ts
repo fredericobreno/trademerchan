@@ -7,6 +7,7 @@ import { HealthModule } from './core/health/health.module.js';
 import { MailModule } from './core/mail/mail.module.js';
 import { StorageModule } from './core/storage/storage.module.js';
 import { AuthModule } from './features/auth/auth.module.js';
+import { BrandingModule } from './features/branding/branding.module.js';
 import { PlatformModule } from './features/platform/platform.module.js';
 
 @Module({
@@ -20,6 +21,7 @@ import { PlatformModule } from './features/platform/platform.module.js';
     MailModule,
     AuthModule,
     PlatformModule,
+    BrandingModule,
   ],
 })
 export class AppModule {}

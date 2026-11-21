@@ -1,0 +1,29 @@
+query TenantBranding {
+  tenantBranding {
+    appName
+    primaryColor
+    secondaryColor
+    logoUrl
+    faviconUrl
+    pwaIconUrl
+    logoKey
+    faviconKey
+    pwaIconKey
+    suspended
+  }
+}
+
+mutation UpdateBranding($input: UpdateBrandingInput!) {
+  updateBranding(input: $input) {
+    appName
+    primaryColor
+    secondaryColor
+    logoUrl
+    faviconUrl
+    pwaIconUrl
+    logoKey
+    faviconKey
+    pwaIconKey
+    suspended
+  }
+}

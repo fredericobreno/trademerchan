@@ -19,10 +19,17 @@ export const tenantUrl = (subdomain: string, path = '/') =>
 export const login = async (
   page: Page,
   email: string,
-  { subdomain = 'aurora', password = SEED_PASSWORD } = {},
+  {
+    subdomain = 'aurora',
+    password = SEED_PASSWORD,
+    expectSuccess = true,
+  }: { subdomain?: string; password?: string; expectSuccess?: boolean } = {},
 ) => {
   await page.goto(tenantUrl(subdomain, '/login'));
   await page.getByLabel('E-mail').fill(email);
   await page.getByLabel('Senha').fill(password);
   await page.getByRole('button', { name: 'Entrar' }).click();
+  if (expectSuccess) {
+    await page.waitForURL((url) => !url.pathname.startsWith('/login'));
+  }
 };

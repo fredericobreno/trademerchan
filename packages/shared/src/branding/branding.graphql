@@ -1,0 +1,31 @@
+type TenantBranding {
+  appName: String!
+  primaryColor: String!
+  secondaryColor: String!
+  logoUrl: String
+  faviconUrl: String
+  pwaIconUrl: String
+  logoKey: String
+  faviconKey: String
+  pwaIconKey: String
+  "Suspended tenants still show their login page, with the reason."
+  suspended: Boolean!
+}
+
+input UpdateBrandingInput {
+  appName: String!
+  primaryColor: String!
+  secondaryColor: String!
+  logoKey: String
+  faviconKey: String
+  pwaIconKey: String
+}
+
+type Query {
+  "Branding of the tenant of the current subdomain. Public: used before login."
+  tenantBranding: TenantBranding!
+}
+
+type Mutation {
+  updateBranding(input: UpdateBrandingInput!): TenantBranding!
+}

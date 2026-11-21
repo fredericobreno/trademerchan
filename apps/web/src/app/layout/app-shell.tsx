@@ -39,6 +39,7 @@ import {
   SidebarTrigger,
 } from '@/components/ui/sidebar';
 import { useSession } from '@/features/auth';
+import { useBranding } from '@/features/branding';
 import { initials } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { homeFor, navFor } from './nav';
@@ -64,20 +65,18 @@ const isActivePath = (pathname: string, to: string) => {
 export const AppShell = () => {
   const session = useSession();
   const location = useLocation();
+  const branding = useBranding();
   const groups = navFor(session.role, session);
   const appName = session.platform
     ? 'Plataforma'
-    : (session.tenant?.appName ?? '');
+    : (branding?.appName ?? session.tenant?.appName ?? '');
 
   return (
     <SidebarProvider>
       <Sidebar>
         <SidebarHeader>
           <div className="flex items-center gap-2 px-2 py-1.5">
-            <TenantLogo
-              name={appName || 'P'}
-              logoUrl={shellSlots.logoUrl?.()}
-            />
+            <TenantLogo name={appName || 'P'} logoUrl={branding?.logoUrl} />
             <div className="min-w-0 leading-tight">
               <p className="truncate font-semibold">{appName}</p>
               <p className="truncate text-xs text-muted-foreground">
