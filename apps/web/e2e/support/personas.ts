@@ -4,13 +4,13 @@ import type { Page } from '@playwright/test';
 export const SEED_PASSWORD = 'Senha123';
 
 export const PERSONAS = {
-  ana: 'ana@aurora.test',
-  hugo: 'hugo@aurora.test',
-  bruno: 'bruno@aurora.test',
-  carla: 'carla@aurora.test',
-  diego: 'diego@aurora.test',
-  eva: 'eva@aurora.test',
-  fabio: 'fabio@aurora.test',
+  ana: 'ana@aurora.com.br',
+  hugo: 'hugo@aurora.com.br',
+  bruno: 'bruno@aurora.com.br',
+  carla: 'carla@aurora.com.br',
+  diego: 'diego@aurora.com.br',
+  eva: 'eva@aurora.com.br',
+  fabio: 'fabio@aurora.com.br',
 } as const;
 
 export const tenantUrl = (subdomain: string, path = '/') =>

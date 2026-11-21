@@ -1,13 +1,18 @@
 import { createBrowserRouter, type RouteObject } from 'react-router';
+import {
+  authBareRoutes,
+  authShellRoutes,
+  RequireSession,
+} from '@/features/auth';
 import { AppShell } from './layout/app-shell';
 import { NotFoundPage } from './pages';
 import { RootLayout } from './root-layout';
 
 /** Screens inside the shell, one list per feature. */
-const shellRoutes: RouteObject[] = [];
+const shellRoutes: RouteObject[] = [...authShellRoutes];
 
 /** Screens outside the shell (login, pick list). */
-const bareRoutes: RouteObject[] = [];
+const bareRoutes: RouteObject[] = [...authBareRoutes];
 
 export const router = createBrowserRouter([
   {
@@ -15,7 +20,11 @@ export const router = createBrowserRouter([
     children: [
       ...bareRoutes,
       {
-        element: <AppShell />,
+        element: (
+          <RequireSession>
+            <AppShell />
+          </RequireSession>
+        ),
         children: [...shellRoutes, { path: '*', element: <NotFoundPage /> }],
       },
     ],

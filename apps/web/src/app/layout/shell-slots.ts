@@ -9,4 +9,5 @@ export const shellSlots: {
   headerEnd: ComponentType[];
   banner: ComponentType[];
   logoUrl?: () => string | null;
+  appName?: () => string | null;
 } = { headerEnd: [], banner: [] };

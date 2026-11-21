@@ -16,14 +16,8 @@ const errorLink = new ErrorLink(({ error }) => {
   toast.error(errorMessage(error));
 });
 
-const links: ApolloLink[] = [];
-
-/** Lets features (auth, realtime) add links before the HTTP link. */
-export const registerLink = (link: ApolloLink) => {
-  links.push(link);
-};
-
-export const createApolloClient = () =>
+/** `links` run between the error link and the HTTP link (auth, realtime). */
+export const createApolloClient = (links: ApolloLink[] = []) =>
   new ApolloClient({
     link: ApolloLink.from([
       errorLink,

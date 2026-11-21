@@ -1,0 +1,37 @@
+query Me {
+  me {
+    id
+    name
+    email
+    platform
+    isAdmin
+    branchId
+    role
+    tenant {
+      id
+      subdomain
+      appName
+    }
+    branches {
+      id
+      name
+      active
+    }
+  }
+}
+
+mutation Login($input: LoginInput!) {
+  login(input: $input) {
+    accessToken
+  }
+}
+
+mutation SelectBranch($branchId: UUID) {
+  selectBranch(branchId: $branchId) {
+    accessToken
+  }
+}
+
+mutation Logout {
+  logout
+}
