@@ -6,3 +6,4 @@ export * from './core/zod.js';
 export * from './generated/types.js';
 export * from './generated/zod.js';
 export * from './platform/platform.schemas.js';
+export * from './users/users.schemas.js';

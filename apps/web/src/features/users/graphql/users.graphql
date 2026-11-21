@@ -1,0 +1,53 @@
+fragment UserFields on User {
+  id
+  code
+  name
+  email
+  cpf
+  active
+  isAdmin
+  canEditAccount
+  canManage
+  memberships {
+    branchId
+    branchName
+    role
+  }
+}
+
+query Users($search: String) {
+  users(search: $search) {
+    ...UserFields
+  }
+}
+
+query ActiveBranchOptions {
+  branches(status: ACTIVE) {
+    id
+    name
+  }
+}
+
+mutation CreateUser($input: UserInput!) {
+  createUser(input: $input) {
+    ...UserFields
+  }
+}
+
+mutation UpdateUser($id: UUID!, $input: UserInput!) {
+  updateUser(id: $id, input: $input) {
+    ...UserFields
+  }
+}
+
+mutation RemoveUserFromBranch($userId: UUID!, $branchId: UUID!) {
+  removeUserFromBranch(userId: $userId, branchId: $branchId) {
+    ...UserFields
+  }
+}
+
+mutation SetUserActive($id: UUID!, $active: Boolean!) {
+  setUserActive(id: $id, active: $active) {
+    ...UserFields
+  }
+}

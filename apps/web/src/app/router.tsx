@@ -7,6 +7,7 @@ import {
 import { branchesShellRoutes } from '@/features/branches';
 import { brandingShellRoutes } from '@/features/branding';
 import { platformBareRoutes, platformShellRoutes } from '@/features/platform';
+import { usersShellRoutes } from '@/features/users';
 import { AppShell } from './layout/app-shell';
 import { NotFoundPage } from './pages';
 import { RootLayout } from './root-layout';
@@ -17,6 +18,7 @@ const shellRoutes: RouteObject[] = [
   ...platformShellRoutes,
   ...brandingShellRoutes,
   ...branchesShellRoutes,
+  ...usersShellRoutes,
 ];
 
 /** Screens outside the shell (login, pick list). */

@@ -1,0 +1,49 @@
+type UserMembership {
+  branchId: UUID!
+  branchName: String!
+  role: Role!
+}
+
+type User {
+  id: UUID!
+  code: Int!
+  name: String!
+  email: String!
+  cpf: String!
+  active: Boolean!
+  "ADMINs are managed by the SUPER_ADMIN; listed here read-only."
+  isAdmin: Boolean!
+  memberships: [UserMembership!]!
+  "Name, e-mail, CPF and deactivation: only when every role is below yours."
+  canEditAccount: Boolean!
+  "Edit the role or remove the user in the current scope."
+  canManage: Boolean!
+}
+
+input MembershipInput {
+  branchId: UUID!
+  role: Role!
+}
+
+input UserInput {
+  "Fixed after creation."
+  code: Int!
+  name: String!
+  email: String!
+  cpf: String!
+  "Company scope: every membership. Branch scope: the role in this branch."
+  memberships: [MembershipInput!]!
+}
+
+type Query {
+  "Company context: every user. Branch context: users of the branch."
+  users(search: String): [User!]!
+}
+
+type Mutation {
+  "In a branch, an e-mail that already exists links that user to the branch."
+  createUser(input: UserInput!): User!
+  updateUser(id: UUID!, input: UserInput!): User!
+  removeUserFromBranch(userId: UUID!, branchId: UUID!): User!
+  setUserActive(id: UUID!, active: Boolean!): User!
+}

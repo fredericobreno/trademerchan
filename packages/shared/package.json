@@ -29,6 +29,7 @@
     "test": "vitest run"
   },
   "devDependencies": {
+    "@graphql-codegen/add": "^8.0.0",
     "@graphql-codegen/cli": "8.0.0",
     "@graphql-codegen/typed-document-node": "^8.0.0",
     "@graphql-codegen/typescript": "7.0.1",
