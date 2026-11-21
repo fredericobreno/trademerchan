@@ -20,6 +20,7 @@ export const SEED = {
     boaSafraSede: id(4, 21),
     horizonteSede: id(4, 31),
   },
+  notifications: { diegoNorte: id(9, 1), diegoCentro: id(9, 2) },
   users: {
     ana: id(5, 1),
     bruno: id(5, 2),

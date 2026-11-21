@@ -1,0 +1,16 @@
+/// Notification center. Every push also lands here.
+model Notification {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  tenantId  String    @default(dbgenerated("app_current_tenant()")) @map("tenant_id") @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  branchId  String?   @map("branch_id") @db.Uuid
+  type      String
+  title     String
+  body      String
+  link      String
+  readAt    DateTime? @map("read_at") @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([userId, id(sort: Desc)])
+  @@map("notifications")
+}

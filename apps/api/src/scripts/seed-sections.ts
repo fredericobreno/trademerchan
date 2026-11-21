@@ -43,8 +43,41 @@ const seedTenants = async (db: SeedDb) => {
   }
 };
 
+const seedNotifications = async (db: SeedDb) => {
+  const rows = [
+    {
+      id: SEED.notifications.diegoNorte,
+      tenantId: SEED.tenants.aurora,
+      userId: SEED.users.diego,
+      branchId: SEED.branches.norte,
+      type: 'ORDER_STATUS_CHANGED',
+      title: 'Pedido entregue',
+      body: 'Seu pedido da filial Norte foi entregue.',
+      link: '/notificacoes',
+    },
+    {
+      id: SEED.notifications.diegoCentro,
+      tenantId: SEED.tenants.aurora,
+      userId: SEED.users.diego,
+      branchId: SEED.branches.centro,
+      type: 'ORDER_STATUS_CHANGED',
+      title: 'Pedido em separação',
+      body: 'Seu pedido da filial Centro foi aprovado.',
+      link: '/notificacoes',
+    },
+  ];
+  for (const n of rows) {
+    await db.notification.upsert({
+      where: { id: n.id },
+      create: n,
+      update: {},
+    });
+  }
+};
+
 /** Feature sections, in dependency order. */
 export const sections: Array<(db: SeedDb) => Promise<void>> = [
   seedTenants,
   seedBranchesAndUsers,
+  seedNotifications,
 ];

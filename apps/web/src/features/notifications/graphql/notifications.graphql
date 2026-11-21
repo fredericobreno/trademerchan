@@ -1,0 +1,39 @@
+fragment NotificationFields on Notification {
+  id
+  type
+  title
+  body
+  link
+  branchId
+  branchName
+  read
+  createdAt
+}
+
+query Notifications($first: Int, $after: UUID) {
+  notifications(first: $first, after: $after) {
+    nodes {
+      ...NotificationFields
+    }
+    pageInfo {
+      hasNextPage
+      endCursor
+    }
+  }
+  unreadNotificationsCount
+}
+
+query UnreadNotificationsCount {
+  unreadNotificationsCount
+}
+
+mutation MarkNotificationRead($id: UUID!) {
+  markNotificationRead(id: $id) {
+    id
+    read
+  }
+}
+
+mutation MarkAllNotificationsRead {
+  markAllNotificationsRead
+}

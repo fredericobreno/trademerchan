@@ -1,3 +1,4 @@
+export * from './core/notifications.js';
 export * from './core/orders.js';
 export * from './core/roles.js';
 export * from './core/stock.js';

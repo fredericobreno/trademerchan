@@ -40,6 +40,7 @@ import {
 } from '@/components/ui/sidebar';
 import { useSession } from '@/features/auth';
 import { useBranding } from '@/features/branding';
+import { NotificationBell } from '@/features/notifications';
 import { initials } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { homeFor, navFor } from './nav';
@@ -120,6 +121,7 @@ export const AppShell = () => {
           <Separator orientation="vertical" className="mr-1 h-4" />
           <ContextLabel />
           <div className="ml-auto flex items-center gap-2">
+            <NotificationBell />
             {shellSlots.headerEnd.map((Slot, i) => (
               // Slots are registered once at startup, so the index is stable.
               // biome-ignore lint/suspicious/noArrayIndexKey: static list

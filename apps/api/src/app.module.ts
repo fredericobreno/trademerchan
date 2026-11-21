@@ -9,6 +9,7 @@ import { StorageModule } from './core/storage/storage.module.js';
 import { AuthModule } from './features/auth/auth.module.js';
 import { BranchesModule } from './features/branches/branches.module.js';
 import { BrandingModule } from './features/branding/branding.module.js';
+import { NotificationsModule } from './features/notifications/notifications.module.js';
 import { PlatformModule } from './features/platform/platform.module.js';
 import { UsersModule } from './features/users/users.module.js';
 
@@ -26,6 +27,7 @@ import { UsersModule } from './features/users/users.module.js';
     BrandingModule,
     BranchesModule,
     UsersModule,
+    NotificationsModule,
   ],
 })
 export class AppModule {}

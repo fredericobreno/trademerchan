@@ -1,0 +1,36 @@
+enum NotificationType {
+  ORDER_CREATED
+  ORDER_STATUS_CHANGED
+  STOCK_BELOW_MINIMUM
+  SYNC_ACTION_REJECTED
+}
+
+type Notification {
+  id: UUID!
+  type: NotificationType!
+  title: String!
+  body: String!
+  "Path in the app to open."
+  link: String!
+  "Opening a notification of another branch switches to it."
+  branchId: UUID
+  branchName: String
+  read: Boolean!
+  createdAt: DateTime!
+}
+
+type NotificationPage {
+  nodes: [Notification!]!
+  pageInfo: PageInfo!
+}
+
+type Query {
+  "Notifications of every branch of the user, newest first."
+  notifications(first: Int, after: UUID): NotificationPage!
+  unreadNotificationsCount: Int!
+}
+
+type Mutation {
+  markNotificationRead(id: UUID!): Notification!
+  markAllNotificationsRead: Int!
+}
