@@ -1,7 +1,7 @@
-import { useQuery } from '@apollo/client/react';
+import { useQuery, useSubscription } from '@apollo/client/react';
 import { BellIcon } from 'lucide-react';
 import { Link } from 'react-router';
-import { NotificationsDocument } from 'shared/web';
+import { NotificationAddedDocument, NotificationsDocument } from 'shared/web';
 import { Button } from '@/components/ui/button';
 import {
   Popover,
@@ -14,10 +14,16 @@ import { useOpenNotification } from '../use-open-notification';
 
 export const NotificationBell = () => {
   const session = useSession();
-  const { data } = useQuery(NotificationsDocument, {
+  const skip = session.platform || session.status !== 'authenticated';
+  const { data, refetch } = useQuery(NotificationsDocument, {
     variables: { first: 6 },
-    skip: session.platform || session.status !== 'authenticated',
-    pollInterval: 60_000,
+    skip,
+    // Fallback when the socket is down; real time does the rest.
+    pollInterval: 5 * 60_000,
+  });
+  useSubscription(NotificationAddedDocument, {
+    skip,
+    onData: () => void refetch(),
   });
   const open = useOpenNotification();
   if (session.platform) return null;

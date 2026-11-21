@@ -1,4 +1,4 @@
-import { useQuery } from '@apollo/client/react';
+import { useQuery, useSubscription } from '@apollo/client/react';
 import { ChevronRightIcon, PlusIcon } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
@@ -8,7 +8,11 @@ import {
   type OrderStatus,
   roleAtLeast,
 } from 'shared';
-import { OrderFilterOptionsDocument, OrdersDocument } from 'shared/web';
+import {
+  OrderChangedDocument,
+  OrderFilterOptionsDocument,
+  OrdersDocument,
+} from 'shared/web';
 import { PageHeader, StatusBadge } from '@/components/common';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -59,8 +63,13 @@ export const OrdersPage = () => {
     ...(from ? { from } : {}),
     ...(to ? { to } : {}),
   };
-  const { data, loading, fetchMore } = useQuery(OrdersDocument, {
+  const { data, loading, fetchMore, refetch } = useQuery(OrdersDocument, {
     variables: { filter, first: 50 },
+  });
+  // BACK_OFFICE: the list updates when an order is created or changes.
+  useSubscription(OrderChangedDocument, {
+    skip: !backOffice,
+    onData: () => void refetch(),
   });
   const { data: options } = useQuery(OrderFilterOptionsDocument);
   const orders = data?.orders.nodes ?? [];

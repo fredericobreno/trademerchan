@@ -6,8 +6,12 @@ import {
   roleAtLeast,
 } from 'shared';
 import { requireContext } from '../../core/context/request-context.js';
-import { PrismaService } from '../../core/database/prisma.service.js';
+import {
+  onAfterCommit,
+  PrismaService,
+} from '../../core/database/prisma.service.js';
 import { notFound } from '../../core/graphql/errors.js';
+import { pubsub, topics } from '../../core/realtime/realtime.js';
 import { currentBranchId, currentUser } from '../auth/access.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import {
@@ -81,6 +85,28 @@ export class OrderSupport {
     return this.graph(order);
   }
 
+  /** Tells the BACK_OFFICE screens, after commit, that an order changed. */
+  publishChange(orderId: string) {
+    const { tenantId } = requireContext();
+    onAfterCommit(async () => {
+      if (!tenantId) return;
+      const order = await this.prisma.withTenant(tenantId, () =>
+        this.prisma.db.order.findUnique({
+          where: { id: orderId },
+          select: { id: true, number: true, status: true, branchId: true },
+        }),
+      );
+      if (!order) return;
+      await pubsub.publish(topics.orders(tenantId, order.branchId), {
+        orderChanged: {
+          orderId: order.id,
+          number: order.number,
+          status: order.status,
+        },
+      });
+    });
+  }
+
   async history(
     orderId: string,
     fromStatus: OrderStatus | null,
@@ -98,6 +124,7 @@ export class OrderSupport {
         actorName: actor?.name ?? 'Sistema',
       },
     });
+    this.publishChange(orderId);
   }
 
   /** The OPERATOR who created the order hears about every status change. */

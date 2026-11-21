@@ -50,3 +50,8 @@ type Mutation {
   subscribePush(input: PushSubscriptionInput!): Boolean!
   unsubscribePush(endpoint: String!): Boolean!
 }
+
+type Subscription {
+  "New notifications of the current user."
+  notificationAdded: Notification!
+}

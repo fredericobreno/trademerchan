@@ -1,6 +1,15 @@
-import { Args, Context, Mutation, Query, Resolver } from '@nestjs/graphql';
+import {
+  Args,
+  Context,
+  Mutation,
+  Query,
+  Resolver,
+  Subscription,
+} from '@nestjs/graphql';
 import { Authenticated, Public } from '../../core/context/policy.js';
+import { unauthenticated } from '../../core/graphql/errors.js';
 import type { GraphQLContext } from '../../core/graphql/graphql.module.js';
+import { pubsub, topics, wsAuthOf } from '../../core/realtime/realtime.js';
 import { NotificationsService } from './notifications.service.js';
 import { PushService } from './push.service.js';
 
@@ -57,5 +66,14 @@ export class NotificationsResolver {
   @Mutation()
   unsubscribePush(@Args('endpoint') endpoint: string) {
     return this.push.unsubscribe(endpoint);
+  }
+
+  @Subscription()
+  notificationAdded(@Context() ctx: GraphQLContext) {
+    const auth = wsAuthOf(ctx);
+    if (!auth) throw unauthenticated();
+    return pubsub.asyncIterableIterator(
+      topics.notifications(auth.tenantId, auth.userId),
+    );
   }
 }

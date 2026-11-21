@@ -49,3 +49,10 @@ mutation SubscribePush($input: PushSubscriptionInput!) {
 mutation UnsubscribePush($endpoint: String!) {
   unsubscribePush(endpoint: $endpoint)
 }
+
+subscription NotificationAdded {
+  notificationAdded {
+    id
+    title
+  }
+}

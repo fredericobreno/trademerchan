@@ -124,3 +124,14 @@ type Mutation {
   "One step back between non-final statuses."
   undoOrderStatus(id: UUID!): Order!
 }
+
+type OrderChange {
+  orderId: UUID!
+  number: Int!
+  status: OrderStatus!
+}
+
+type Subscription {
+  "Orders of the selected branch created or changed (BACK_OFFICE and above)."
+  orderChanged: OrderChange!
+}

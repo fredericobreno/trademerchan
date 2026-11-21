@@ -7,6 +7,29 @@ let refreshing: Promise<string | null> | null = null;
 
 export const getAccessToken = () => accessToken;
 
+/** Expiry (ms) of the current access token, read from its payload. */
+const expiresAt = (token: string) => {
+  try {
+    const payload = JSON.parse(
+      atob(
+        token.split('.')[1]?.replaceAll('-', '+').replaceAll('_', '/') ?? '',
+      ),
+    ) as {
+      exp?: number;
+    };
+    return (payload.exp ?? 0) * 1000;
+  } catch {
+    return 0;
+  }
+};
+
+/** A token valid for at least 30 s more, renewing it when needed. */
+export const getFreshAccessToken = async () => {
+  if (accessToken && expiresAt(accessToken) - Date.now() > 30_000)
+    return accessToken;
+  return refreshAccessToken();
+};
+
 export const setAccessToken = (token: string | null) => {
   accessToken = token;
 };

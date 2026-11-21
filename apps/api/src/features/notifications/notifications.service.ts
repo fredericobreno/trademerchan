@@ -7,6 +7,7 @@ import {
   PrismaService,
 } from '../../core/database/prisma.service.js';
 import { notFound } from '../../core/graphql/errors.js';
+import { pubsub, topics } from '../../core/realtime/realtime.js';
 import { currentUser } from '../auth/access.service.js';
 
 export type NotificationPayload = {
@@ -57,6 +58,21 @@ export class NotificationsService {
       ...payload,
     }));
     onAfterCommit(async () => {
+      for (const n of delivered) {
+        await pubsub.publish(topics.notifications(n.tenantId, n.userId), {
+          notificationAdded: {
+            id: n.id,
+            type: n.type,
+            title: n.title,
+            body: n.body,
+            link: n.link,
+            branchId: n.branchId,
+            branchName: null,
+            read: false,
+            createdAt: n.createdAt,
+          },
+        });
+      }
       for (const channel of this.channels) {
         try {
           await channel(delivered);

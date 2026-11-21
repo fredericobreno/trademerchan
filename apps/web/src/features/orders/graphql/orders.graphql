@@ -161,3 +161,11 @@ mutation UndoOrderStatus($id: UUID!) {
     ...OrderDetail
   }
 }
+
+subscription OrderChanged {
+  orderChanged {
+    orderId
+    number
+    status
+  }
+}

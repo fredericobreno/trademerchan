@@ -412,6 +412,7 @@ export class OrdersService {
       })),
       after: input.items,
     });
+    this.support.publishChange(id);
     return this.support.reload(id);
   }
 }

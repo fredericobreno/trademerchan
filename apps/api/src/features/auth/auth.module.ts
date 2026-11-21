@@ -13,10 +13,12 @@ import {
 } from '../../core/context/policy.js';
 import { TransactionInterceptor } from '../../core/context/transaction.interceptor.js';
 import type { GraphQLContext } from '../../core/graphql/graphql.module.js';
+import { realtimeAuth } from '../../core/realtime/realtime.js';
 import { AccessService } from './access.service.js';
 import { AuthResolver } from './auth.resolver.js';
 import { MeService } from './me.service.js';
 import { PasswordService } from './password.service.js';
+import { RealtimeAuthService } from './realtime-auth.service.js';
 import { SessionService } from './session.service.js';
 
 @Module({
@@ -25,6 +27,7 @@ import { SessionService } from './session.service.js';
     SessionService,
     MeService,
     PasswordService,
+    RealtimeAuthService,
     AuthResolver,
   ],
   exports: [AccessService, SessionService, PasswordService],
@@ -34,6 +37,7 @@ export class AuthModule implements OnModuleInit {
     private readonly interceptor: TransactionInterceptor,
     private readonly access: AccessService,
     private readonly reflector: Reflector,
+    private readonly realtime: RealtimeAuthService,
   ) {}
 
   configure(consumer: MiddlewareConsumer) {
@@ -42,6 +46,7 @@ export class AuthModule implements OnModuleInit {
 
   /** Authenticates and authorizes every resolver inside its transaction. */
   onModuleInit() {
+    realtimeAuth.authenticate = this.realtime.authenticate;
     this.interceptor.register(async (context) => {
       const policy =
         this.reflector.getAllAndOverride<AuthPolicy>(AUTH_POLICY, [

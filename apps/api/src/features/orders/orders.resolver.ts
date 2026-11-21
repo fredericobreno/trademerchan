@@ -1,4 +1,12 @@
-import { Args, Mutation, Query, Resolver } from '@nestjs/graphql';
+import {
+  Args,
+  Context,
+  Mutation,
+  Query,
+  Resolver,
+  Subscription,
+} from '@nestjs/graphql';
+import { roleAtLeast } from 'shared';
 import {
   approveOrderSchema,
   createOrderSchema,
@@ -8,7 +16,10 @@ import {
 } from 'shared/schemas';
 import type { z } from 'zod';
 import { MinRole } from '../../core/context/policy.js';
+import { forbidden, unauthenticated } from '../../core/graphql/errors.js';
+import type { GraphQLContext } from '../../core/graphql/graphql.module.js';
 import { ZodPipe } from '../../core/graphql/zod.pipe.js';
+import { pubsub, topics, wsAuthOf } from '../../core/realtime/realtime.js';
 import { OrderFlowService } from './order-flow.service.js';
 import { type OrderFilter, OrdersService } from './orders.service.js';
 
@@ -116,5 +127,21 @@ export class OrdersResolver {
   @Mutation()
   undoOrderStatus(@Args('id') id: string) {
     return this.flow.undo(id);
+  }
+
+  @Subscription()
+  orderChanged(@Context() ctx: GraphQLContext) {
+    const auth = wsAuthOf(ctx);
+    if (!auth) throw unauthenticated();
+    if (
+      !auth.branchId ||
+      !auth.role ||
+      !roleAtLeast(auth.role, 'BACK_OFFICE')
+    ) {
+      throw forbidden();
+    }
+    return pubsub.asyncIterableIterator(
+      topics.orders(auth.tenantId, auth.branchId),
+    );
   }
 }

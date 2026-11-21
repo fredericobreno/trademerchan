@@ -20,6 +20,7 @@ import { syncScope } from './scope';
 import { syncDown } from './sync-down';
 
 const SYNC_EVERY_MS = 5 * 60 * 1000;
+const RETRY_MS = 3000;
 
 type SyncState = {
   db: OfflineDb | null;
@@ -50,6 +51,7 @@ export const SyncProvider = ({ children }: { children: ReactNode }) => {
   const db = userId && !session.platform ? offlineDb(userId) : null;
   const [pending, setPending] = useState<OutboxAction[]>([]);
   const running = useRef(false);
+  const retry = useRef<number | undefined>(undefined);
   syncScope.userId = db ? userId : null;
   syncScope.branchId = branchId;
 
@@ -65,7 +67,8 @@ export const SyncProvider = ({ children }: { children: ReactNode }) => {
     return () => sub.unsubscribe();
   }, [db]);
 
-  const run = useCallback(async () => {
+  const run = useCallback(async (): Promise<void> => {
+    window.clearTimeout(retry.current);
     if (!db || !branchId || !navigator.onLine || running.current) return;
     running.current = true;
     try {
@@ -77,6 +80,11 @@ export const SyncProvider = ({ children }: { children: ReactNode }) => {
         await client.refetchQueries({ include: [OrdersDocument] });
       }
       // Rejections are shown by the Apollo error link.
+      if (flushed.stoppedOffline) {
+        // The connection is often still settling right after `online`.
+        retry.current = window.setTimeout(() => void run(), RETRY_MS);
+        return;
+      }
       await syncDown(client, db, branchId);
     } catch (error) {
       console.error('Sync failed', error);
