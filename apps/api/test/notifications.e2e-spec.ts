@@ -83,21 +83,16 @@ describe('notification center (e2e)', () => {
       });
     });
     const diego = await loginAs(gql, 'diego@aurora.com.br');
-    const res = await gql(LIST, { token: diego.token });
-    expect(res.data).toEqual({
-      notifications: {
-        nodes: [
-          { title: 'Pedido #2 entregue', branchName: 'Norte', read: false },
-          {
-            title: 'Pedido #1 em separação',
-            branchName: 'Centro',
-            read: false,
-          },
-        ],
-        pageInfo: { hasNextPage: false },
-      },
-      unreadNotificationsCount: 2,
-    });
+    const res = await gql<{
+      notifications: { nodes: unknown[] };
+      unreadNotificationsCount: number;
+    }>(LIST, { token: diego.token });
+    // Newest first; the seed already has 2 notifications for Diego.
+    expect(res.data.notifications.nodes.slice(0, 2)).toEqual([
+      { title: 'Pedido #2 entregue', branchName: 'Norte', read: false },
+      { title: 'Pedido #1 em separação', branchName: 'Centro', read: false },
+    ]);
+    expect(res.data.unreadNotificationsCount).toBe(4);
     const eva = await loginAs(gql, 'eva@aurora.com.br');
     expect((await gql(LIST, { token: eva.token })).data).toMatchObject({
       unreadNotificationsCount: 0,
@@ -112,7 +107,7 @@ describe('notification center (e2e)', () => {
           token: diego.token,
         })
       ).data,
-    ).toEqual({ markAllNotificationsRead: 2 });
+    ).toEqual({ markAllNotificationsRead: 4 });
     expect((await gql(LIST, { token: diego.token })).data).toMatchObject({
       unreadNotificationsCount: 0,
     });
