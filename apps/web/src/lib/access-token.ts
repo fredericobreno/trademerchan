@@ -13,12 +13,18 @@ export const setAccessToken = (token: string | null) => {
 
 const REFRESH = 'mutation RefreshSession { refreshSession { accessToken } }';
 
+let lastRefreshFailedOffline = false;
+
+/** True when the last refresh failed for lack of connection (not for auth). */
+export const refreshFailedOffline = () => lastRefreshFailedOffline;
+
 /**
  * Exchanges the refresh cookie for a new access token. Concurrent callers
  * share one request.
  */
 export const refreshAccessToken = () => {
   refreshing ??= (async () => {
+    lastRefreshFailedOffline = false;
     try {
       const res = await fetch('/graphql', {
         method: 'POST',
@@ -35,6 +41,8 @@ export const refreshAccessToken = () => {
       accessToken = body.data?.refreshSession?.accessToken ?? null;
       return accessToken;
     } catch {
+      // Network error: the session may still be valid (offline use).
+      lastRefreshFailedOffline = true;
       return null;
     } finally {
       refreshing = null;

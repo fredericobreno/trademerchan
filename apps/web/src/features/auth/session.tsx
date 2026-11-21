@@ -16,7 +16,11 @@ import {
   type MeQuery,
   SelectBranchDocument,
 } from 'shared/web';
-import { refreshAccessToken, setAccessToken } from '@/lib/access-token';
+import {
+  refreshAccessToken,
+  refreshFailedOffline,
+  setAccessToken,
+} from '@/lib/access-token';
 import { isPlatformPortal } from '@/lib/host';
 import { setSessionLostHandler } from './auth-link';
 
@@ -46,6 +50,30 @@ type State = Pick<
   Session,
   'status' | 'me' | 'tenant' | 'branchId' | 'role' | 'isAdmin' | 'branches'
 > & { platform: boolean };
+
+/**
+ * Last known session, kept on the device so the OPERATOR can open the app
+ * offline while the refresh token is still valid.
+ */
+const CACHE_KEY = `session:${window.location.host}`;
+
+const saveCache = (state: State | null) => {
+  try {
+    if (state) localStorage.setItem(CACHE_KEY, JSON.stringify(state));
+    else localStorage.removeItem(CACHE_KEY);
+  } catch {
+    // Storage unavailable (private mode): offline start is not possible.
+  }
+};
+
+const readCache = (): State | null => {
+  try {
+    const raw = localStorage.getItem(CACHE_KEY);
+    return raw ? (JSON.parse(raw) as State) : null;
+  } catch {
+    return null;
+  }
+};
 
 const ANONYMOUS: State = {
   status: 'anonymous',
@@ -93,11 +121,14 @@ export const SessionProvider = ({ children }: { children: ReactNode }) => {
       query: MeDocument,
       fetchPolicy: 'network-only',
     });
-    setState(data ? fromMe(data.me) : ANONYMOUS);
+    const next = data ? fromMe(data.me) : ANONYMOUS;
+    saveCache(data ? next : null);
+    setState(next);
   }, [client]);
 
   const lose = useCallback(() => {
     setAccessToken(null);
+    saveCache(null);
     setState(ANONYMOUS);
     void client.clearStore();
   }, [client]);
@@ -105,18 +136,26 @@ export const SessionProvider = ({ children }: { children: ReactNode }) => {
   useEffect(() => {
     setSessionLostHandler(lose);
     // Restore the session from the refresh cookie.
-    void (async () => {
+    const restore = async () => {
       const token = await refreshAccessToken();
       if (!token) {
-        setState(ANONYMOUS);
+        // Offline: keep working with the last known session.
+        const cached = refreshFailedOffline() ? readCache() : null;
+        if (cached) setState(cached);
+        else lose();
         return;
       }
       try {
         await reload();
       } catch {
+        if (!navigator.onLine && readCache()) return;
         lose();
       }
-    })();
+    };
+    void restore();
+    // Back online: renew the token of a session started offline.
+    window.addEventListener('online', restore);
+    return () => window.removeEventListener('online', restore);
   }, [reload, lose]);
 
   const login = useCallback(

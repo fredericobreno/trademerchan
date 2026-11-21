@@ -13,6 +13,8 @@ const SILENT = new Set(['VALIDATION_FAILED', 'UNAUTHENTICATED', 'CONFLICT']);
 
 const errorLink = new ErrorLink(({ error }) => {
   if (SILENT.has(errorCode(error))) return;
+  // Offline, failed requests are expected; the offline banner says so.
+  if (!navigator.onLine) return;
   toast.error(errorMessage(error));
 });
 
