@@ -88,7 +88,7 @@ export class PasswordService {
 
   async status(token: string) {
     const row = await this.find(token);
-    if (!row || !row.user.active) return { status: 'INVALID', purpose: null };
+    if (!row?.user.active) return { status: 'INVALID', purpose: null };
     if (row.usedAt) return { status: 'USED', purpose: row.purpose };
     if (row.revokedAt || row.expiresAt.getTime() <= Date.now()) {
       return { status: 'EXPIRED', purpose: row.purpose };
@@ -99,8 +99,7 @@ export class PasswordService {
   async setPassword(token: string, password: string) {
     const row = await this.find(token);
     if (
-      !row ||
-      !row.user.active ||
+      !row?.user.active ||
       row.usedAt ||
       row.revokedAt ||
       row.expiresAt.getTime() <= Date.now()
