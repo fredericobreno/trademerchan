@@ -140,7 +140,7 @@ describe('branches and groups (e2e)', () => {
       });
       expect(errorCode(res)).toBe('VALIDATION_FAILED');
       const fields = (
-        res.errors?.[0]?.extensions.fields as { path: string }[]
+        (res.errors?.[0]?.extensions.fields ?? []) as { path: string }[]
       ).map((f) => f.path);
       expect(fields).toEqual(
         expect.arrayContaining(['cnpj', 'zipCode', 'state']),
