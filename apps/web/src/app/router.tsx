@@ -4,15 +4,16 @@ import {
   authShellRoutes,
   RequireSession,
 } from '@/features/auth';
+import { platformBareRoutes, platformShellRoutes } from '@/features/platform';
 import { AppShell } from './layout/app-shell';
 import { NotFoundPage } from './pages';
 import { RootLayout } from './root-layout';
 
 /** Screens inside the shell, one list per feature. */
-const shellRoutes: RouteObject[] = [...authShellRoutes];
+const shellRoutes: RouteObject[] = [...authShellRoutes, ...platformShellRoutes];
 
 /** Screens outside the shell (login, pick list). */
-const bareRoutes: RouteObject[] = [...authBareRoutes];
+const bareRoutes: RouteObject[] = [...authBareRoutes, ...platformBareRoutes];
 
 export const router = createBrowserRouter([
   {

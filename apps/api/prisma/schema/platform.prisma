@@ -57,3 +57,16 @@ model PlatformRefreshToken {
   @@index([familyId])
   @@map("platform_refresh_tokens")
 }
+
+/// Single-use, short-lived code that opens a tenant as SUPER_ADMIN.
+model TenantAccessCode {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  codeHash       String    @unique @map("code_hash")
+  platformUserId String    @map("platform_user_id") @db.Uuid
+  tenantId       String    @map("tenant_id") @db.Uuid
+  expiresAt      DateTime  @map("expires_at") @db.Timestamptz(3)
+  usedAt         DateTime? @map("used_at") @db.Timestamptz(3)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@map("tenant_access_codes")
+}

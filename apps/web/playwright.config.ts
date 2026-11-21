@@ -30,7 +30,7 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: `pnpm --filter api build && PORT=${API_PORT} pnpm --filter api start:test`,
+      command: `pnpm --filter api build && PORT=${API_PORT} APP_URL_TEMPLATE=http://{subdomain}.localhost:${WEB_PORT} pnpm --filter api start:test`,
       url: `http://localhost:${API_PORT}/graphql?query=%7Bhealth%7D`,
       reuseExistingServer: false,
       timeout: 120_000,

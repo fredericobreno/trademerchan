@@ -1,0 +1,84 @@
+enum TenantStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+type TenantAdmin {
+  id: UUID!
+  code: Int!
+  name: String!
+  email: String!
+  cpf: String!
+  active: Boolean!
+}
+
+type Tenant {
+  id: UUID!
+  legalName: String!
+  tradeName: String!
+  cnpj: String!
+  "Fixed after creation."
+  subdomain: String!
+  status: TenantStatus!
+  createdAt: DateTime!
+  admins: [TenantAdmin!]!
+}
+
+input CreateTenantInput {
+  legalName: String!
+  tradeName: String!
+  cnpj: String!
+  subdomain: String!
+}
+
+input UpdateTenantInput {
+  id: UUID!
+  legalName: String!
+  tradeName: String!
+  cnpj: String!
+}
+
+input TenantAdminInput {
+  tenantId: UUID!
+  name: String!
+  email: String!
+  cpf: String!
+}
+
+input UpdateTenantAdminInput {
+  tenantId: UUID!
+  userId: UUID!
+  name: String!
+  email: String!
+  cpf: String!
+}
+
+type TenantAccessLink {
+  url: String!
+}
+
+type Query {
+  tenants(search: String): [Tenant!]!
+  tenant(id: UUID!): Tenant!
+}
+
+type Mutation {
+  createTenant(input: CreateTenantInput!): Tenant!
+  updateTenant(input: UpdateTenantInput!): Tenant!
+  suspendTenant(id: UUID!): Tenant!
+  reactivateTenant(id: UUID!): Tenant!
+  "Soft delete: data and images stay; the subdomain answers as nonexistent."
+  deleteTenant(id: UUID!): Boolean!
+  createTenantAdmin(input: TenantAdminInput!): TenantAdmin!
+  updateTenantAdmin(input: UpdateTenantAdminInput!): TenantAdmin!
+  "The tenant always keeps at least 1 active ADMIN."
+  setTenantAdminActive(
+    tenantId: UUID!
+    userId: UUID!
+    active: Boolean!
+  ): TenantAdmin!
+  "URL on the tenant subdomain with a single-use code (60 s)."
+  openTenant(id: UUID!): TenantAccessLink!
+  "Run on the tenant subdomain: turns the code into a SUPER_ADMIN session."
+  exchangeAccessCode(code: String!): AuthPayload!
+}

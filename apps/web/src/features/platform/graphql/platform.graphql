@@ -1,0 +1,85 @@
+fragment TenantFields on Tenant {
+  id
+  legalName
+  tradeName
+  cnpj
+  subdomain
+  status
+}
+
+query Tenants($search: String) {
+  tenants(search: $search) {
+    ...TenantFields
+  }
+}
+
+query TenantDetail($id: UUID!) {
+  tenant(id: $id) {
+    ...TenantFields
+    admins {
+      id
+      code
+      name
+      email
+      cpf
+      active
+    }
+  }
+}
+
+mutation CreateTenant($input: CreateTenantInput!) {
+  createTenant(input: $input) {
+    ...TenantFields
+  }
+}
+
+mutation UpdateTenant($input: UpdateTenantInput!) {
+  updateTenant(input: $input) {
+    ...TenantFields
+  }
+}
+
+mutation SuspendTenant($id: UUID!) {
+  suspendTenant(id: $id) {
+    ...TenantFields
+  }
+}
+
+mutation ReactivateTenant($id: UUID!) {
+  reactivateTenant(id: $id) {
+    ...TenantFields
+  }
+}
+
+mutation DeleteTenant($id: UUID!) {
+  deleteTenant(id: $id)
+}
+
+mutation CreateTenantAdmin($input: TenantAdminInput!) {
+  createTenantAdmin(input: $input) {
+    id
+  }
+}
+
+mutation SetTenantAdminActive(
+  $tenantId: UUID!
+  $userId: UUID!
+  $active: Boolean!
+) {
+  setTenantAdminActive(tenantId: $tenantId, userId: $userId, active: $active) {
+    id
+    active
+  }
+}
+
+mutation OpenTenant($id: UUID!) {
+  openTenant(id: $id) {
+    url
+  }
+}
+
+mutation ExchangeAccessCode($code: String!) {
+  exchangeAccessCode(code: $code) {
+    accessToken
+  }
+}
