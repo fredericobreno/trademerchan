@@ -23,7 +23,8 @@ const linkFromMail = async (to: string) => {
 };
 
 test('recovers the password through the e-mail link', async ({ page }) => {
-  const email = 'eva@aurora.com.br';
+  // Hugo is not used by other flows, so changing his password is safe.
+  const email = 'hugo@aurora.com.br';
   await fetch(`${MAILPIT}/messages`, { method: 'DELETE' });
   await page.goto(tenantUrl('aurora', '/esqueci-senha'));
   await page.getByLabel('E-mail').fill(email);
@@ -38,5 +39,5 @@ test('recovers the password through the e-mail link', async ({ page }) => {
   await expect(page).toHaveURL(/\/login/);
 
   await login(page, email, { password: 'Recuperada1' });
-  await expect(page.getByText('Filial Centro')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Empresa' })).toBeVisible();
 });
