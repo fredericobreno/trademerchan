@@ -16,7 +16,9 @@
     "db:down": "docker compose down",
     "typecheck": "turbo run typecheck",
     "db:setup": "pnpm --filter api db:setup",
-    "db:migrate": "pnpm --filter api db:migrate"
+    "db:migrate": "pnpm --filter api db:migrate",
+    "test:e2e": "turbo run test:e2e",
+    "db:seed": "pnpm --filter api db:seed"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.5",

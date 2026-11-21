@@ -1,0 +1,28 @@
+import type { Page } from '@playwright/test';
+
+/** Seed password of every persona (test database only). */
+export const SEED_PASSWORD = 'Senha123';
+
+export const PERSONAS = {
+  ana: 'ana@aurora.test',
+  hugo: 'hugo@aurora.test',
+  bruno: 'bruno@aurora.test',
+  carla: 'carla@aurora.test',
+  diego: 'diego@aurora.test',
+  eva: 'eva@aurora.test',
+  fabio: 'fabio@aurora.test',
+} as const;
+
+export const tenantUrl = (subdomain: string, path = '/') =>
+  `http://${subdomain}.localhost:5180${path}`;
+
+export const login = async (
+  page: Page,
+  email: string,
+  { subdomain = 'aurora', password = SEED_PASSWORD } = {},
+) => {
+  await page.goto(tenantUrl(subdomain, '/login'));
+  await page.getByLabel('E-mail').fill(email);
+  await page.getByLabel('Senha').fill(password);
+  await page.getByRole('button', { name: 'Entrar' }).click();
+};
