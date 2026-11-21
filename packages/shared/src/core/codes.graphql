@@ -1,0 +1,4 @@
+type Query {
+  "Next free code (max + 1, counting inactive and deleted records)."
+  nextCode(entity: CodeEntity!): Int!
+}

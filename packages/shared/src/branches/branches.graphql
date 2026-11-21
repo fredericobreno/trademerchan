@@ -1,0 +1,60 @@
+type BranchGroup {
+  id: UUID!
+  code: Int!
+  name: String!
+  branches: [Branch!]!
+}
+
+type Branch {
+  id: UUID!
+  code: Int!
+  name: String!
+  cnpj: String
+  zipCode: String
+  street: String
+  number: String
+  complement: String
+  district: String
+  city: String
+  state: String
+  groupId: UUID
+  group: BranchGroup
+  active: Boolean!
+}
+
+input BranchGroupInput {
+  "Fixed after creation."
+  code: Int!
+  name: String!
+}
+
+input BranchInput {
+  "Fixed after creation."
+  code: Int!
+  name: String!
+  cnpj: String
+  zipCode: String
+  street: String
+  number: String
+  complement: String
+  district: String
+  city: String
+  state: String
+  groupId: UUID
+}
+
+type Query {
+  branchGroups: [BranchGroup!]!
+  branches(status: ActiveFilter): [Branch!]!
+}
+
+type Mutation {
+  createBranchGroup(input: BranchGroupInput!): BranchGroup!
+  updateBranchGroup(id: UUID!, input: BranchGroupInput!): BranchGroup!
+  "Soft delete. Its branches are left without a group."
+  deleteBranchGroup(id: UUID!): Boolean!
+  createBranch(input: BranchInput!): Branch!
+  updateBranch(id: UUID!, input: BranchInput!): Branch!
+  "Only ADMIN and SUPER_ADMIN enter an inactive branch."
+  setBranchActive(id: UUID!, active: Boolean!): Branch!
+}

@@ -99,7 +99,7 @@ export const CrudPage = <T extends Row>({
   rows: T[];
   columns: Column<T>[];
   fields: FieldDef[];
-  newItem: () => T;
+  newItem: () => T | Promise<T>;
   /** Resolves true on success, or the field errors to show. */
   onSave: (item: T, isNew: boolean) => Promise<true | FieldErrors>;
   onToggleActive?: (row: T) => void;
@@ -149,7 +149,7 @@ export const CrudPage = <T extends Row>({
           <>
             {headerExtra}
             {canCreate ? (
-              <Button onClick={() => open(newItem(), true)}>
+              <Button onClick={async () => open(await newItem(), true)}>
                 <PlusIcon data-icon="inline-start" />
                 Novo {entityLabel}
               </Button>

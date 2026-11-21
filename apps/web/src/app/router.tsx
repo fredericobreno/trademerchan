@@ -4,6 +4,7 @@ import {
   authShellRoutes,
   RequireSession,
 } from '@/features/auth';
+import { branchesShellRoutes } from '@/features/branches';
 import { brandingShellRoutes } from '@/features/branding';
 import { platformBareRoutes, platformShellRoutes } from '@/features/platform';
 import { AppShell } from './layout/app-shell';
@@ -15,6 +16,7 @@ const shellRoutes: RouteObject[] = [
   ...authShellRoutes,
   ...platformShellRoutes,
   ...brandingShellRoutes,
+  ...branchesShellRoutes,
 ];
 
 /** Screens outside the shell (login, pick list). */

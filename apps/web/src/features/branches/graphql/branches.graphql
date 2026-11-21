@@ -1,0 +1,73 @@
+fragment BranchFields on Branch {
+  id
+  code
+  name
+  cnpj
+  zipCode
+  street
+  number
+  complement
+  district
+  city
+  state
+  groupId
+  active
+  group {
+    id
+    name
+  }
+}
+
+query BranchGroups {
+  branchGroups {
+    id
+    code
+    name
+    branches {
+      id
+      name
+    }
+  }
+}
+
+query Branches($status: ActiveFilter) {
+  branches(status: $status) {
+    ...BranchFields
+  }
+}
+
+mutation CreateBranchGroup($input: BranchGroupInput!) {
+  createBranchGroup(input: $input) {
+    id
+  }
+}
+
+mutation UpdateBranchGroup($id: UUID!, $input: BranchGroupInput!) {
+  updateBranchGroup(id: $id, input: $input) {
+    id
+    name
+  }
+}
+
+mutation DeleteBranchGroup($id: UUID!) {
+  deleteBranchGroup(id: $id)
+}
+
+mutation CreateBranch($input: BranchInput!) {
+  createBranch(input: $input) {
+    ...BranchFields
+  }
+}
+
+mutation UpdateBranch($id: UUID!, $input: BranchInput!) {
+  updateBranch(id: $id, input: $input) {
+    ...BranchFields
+  }
+}
+
+mutation SetBranchActive($id: UUID!, $active: Boolean!) {
+  setBranchActive(id: $id, active: $active) {
+    id
+    active
+  }
+}

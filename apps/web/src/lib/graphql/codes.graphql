@@ -1,0 +1,3 @@
+query NextCode($entity: CodeEntity!) {
+  nextCode(entity: $entity)
+}
