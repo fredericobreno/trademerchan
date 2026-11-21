@@ -13,6 +13,16 @@ const envSchema = z.object({
   S3_PUBLIC_URL: z.url(),
   AWS_ACCESS_KEY_ID: z.string().optional(),
   AWS_SECRET_ACCESS_KEY: z.string().optional(),
+  SMTP_HOST: z.string().default('localhost'),
+  SMTP_PORT: z.coerce.number().int().default(1025),
+  SMTP_SECURE: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
+  SMTP_USER: z.string().optional(),
+  SMTP_PASS: z.string().optional(),
+  MAIL_FROM: z.string().default('no-reply@trademerchan.localhost'),
+  APP_URL_TEMPLATE: z.string().default('http://{subdomain}.localhost:5173'),
 });
 
 export type Env = z.infer<typeof envSchema>;

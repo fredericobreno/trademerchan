@@ -4,6 +4,7 @@ import { ConfigModule } from './core/config/config.module.js';
 import { PrismaModule } from './core/database/prisma.module.js';
 import { GraphQLModule } from './core/graphql/graphql.module.js';
 import { HealthModule } from './core/health/health.module.js';
+import { MailModule } from './core/mail/mail.module.js';
 import { StorageModule } from './core/storage/storage.module.js';
 
 @Module({
@@ -14,6 +15,7 @@ import { StorageModule } from './core/storage/storage.module.js';
     GraphQLModule,
     HealthModule,
     StorageModule,
+    MailModule,
   ],
 })
 export class AppModule {}
