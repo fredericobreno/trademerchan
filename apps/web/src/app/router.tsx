@@ -1,4 +1,5 @@
 import { createBrowserRouter, type RouteObject } from 'react-router';
+import { auditShellRoutes } from '@/features/audit';
 import {
   authBareRoutes,
   authShellRoutes,
@@ -31,6 +32,7 @@ const shellRoutes: RouteObject[] = [
   ...stockShellRoutes,
   ...ordersShellRoutes,
   ...importsShellRoutes,
+  ...auditShellRoutes,
 ];
 
 /** Screens outside the shell (login, pick list). */

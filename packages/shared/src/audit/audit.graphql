@@ -1,0 +1,37 @@
+type AuditEntry {
+  id: UUID!
+  actorName: String!
+  actorRole: String
+  branchName: String
+  action: String!
+  entityType: String!
+  entityId: UUID
+  summary: String!
+  "JSON before the change, when recorded."
+  before: String
+  "JSON after the change, when recorded."
+  after: String
+  createdAt: DateTime!
+}
+
+type AuditPage {
+  nodes: [AuditEntry!]!
+  pageInfo: PageInfo!
+}
+
+input AuditFilter {
+  "Day boundaries in America/Sao_Paulo (YYYY-MM-DD)."
+  from: String
+  to: String
+  branchId: UUID
+  entityType: String
+  "Searches the actor name and the summary."
+  search: String
+}
+
+type Query {
+  "Who did what in the company (ADMIN, company context)."
+  auditLog(filter: AuditFilter, first: Int, after: UUID): AuditPage!
+  "Entity types present in the log, for the filter."
+  auditEntityTypes: [String!]!
+}

@@ -1,0 +1,29 @@
+query AuditLog($filter: AuditFilter, $first: Int, $after: UUID) {
+  auditLog(filter: $filter, first: $first, after: $after) {
+    nodes {
+      id
+      actorName
+      actorRole
+      branchName
+      action
+      entityType
+      entityId
+      summary
+      before
+      after
+      createdAt
+    }
+    pageInfo {
+      hasNextPage
+      endCursor
+    }
+  }
+}
+
+query AuditFilterOptions {
+  auditEntityTypes
+  branches(status: ALL) {
+    id
+    name
+  }
+}

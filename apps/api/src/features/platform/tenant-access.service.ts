@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { Response } from 'express';
+import { AuditService } from '../../core/audit/audit.service.js';
 import { requireContext } from '../../core/context/request-context.js';
 import { PrismaService } from '../../core/database/prisma.service.js';
 import { businessRule, forbidden } from '../../core/graphql/errors.js';
@@ -21,6 +22,7 @@ export class TenantAccessService {
     private readonly tenants: TenantsService,
     private readonly sessions: SessionService,
     private readonly mail: MailService,
+    private readonly audit: AuditService,
   ) {}
 
   async open(tenantId: string) {
@@ -64,6 +66,25 @@ export class TenantAccessService {
     await this.prisma.db.tenantAccessCode.update({
       where: { id: row.id },
       data: { usedAt: new Date() },
+    });
+    const platformUser = await this.prisma.base.platformUser.findUnique({
+      where: { id: row.platformUserId },
+      select: { name: true },
+    });
+    const ctx = requireContext();
+    ctx.actor = {
+      kind: 'user',
+      userId: row.platformUserId,
+      name: `${platformUser?.name ?? 'Plataforma'} (plataforma)`,
+      branchId: null,
+      role: 'SUPER_ADMIN',
+      platformUser: true,
+    };
+    await this.audit.record({
+      action: 'tenant.open',
+      entityType: 'Tenant',
+      entityId: tenantId,
+      summary: 'O super admin entrou na empresa',
     });
     return this.sessions.startPlatformInTenant(
       row.platformUserId,

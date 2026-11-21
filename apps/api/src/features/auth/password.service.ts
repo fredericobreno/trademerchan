@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { AuditService } from '../../core/audit/audit.service.js';
 import { requireContext } from '../../core/context/request-context.js';
 import { PrismaService } from '../../core/database/prisma.service.js';
 import { AppError, unauthenticated } from '../../core/graphql/errors.js';
@@ -33,6 +34,7 @@ export class PasswordService {
     private readonly prisma: PrismaService,
     private readonly mail: MailService,
     private readonly sessions: SessionService,
+    private readonly audit: AuditService,
   ) {}
 
   /** Single-use link. Issuing a new one invalidates the previous ones. */
@@ -120,6 +122,16 @@ export class PasswordService {
       },
     });
     await this.sessions.revokeUserSessions([row.userId]);
+    await this.audit.record({
+      action:
+        row.purpose === 'RESET' ? 'user.passwordReset' : 'user.firstAccess',
+      entityType: 'User',
+      entityId: row.userId,
+      summary:
+        row.purpose === 'RESET'
+          ? 'Redefiniu a senha pelo link'
+          : 'Definiu a senha do primeiro acesso',
+    });
     return true;
   }
 
@@ -142,6 +154,12 @@ export class PasswordService {
     await this.prisma.db.user.update({
       where: { id: user.id },
       data: { passwordHash: await hashPassword(newPassword) },
+    });
+    await this.audit.record({
+      action: 'user.passwordChange',
+      entityType: 'User',
+      entityId: user.id,
+      summary: 'Trocou a própria senha',
     });
     return true;
   }
