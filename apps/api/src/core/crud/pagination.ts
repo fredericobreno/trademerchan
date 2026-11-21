@@ -35,4 +35,4 @@ export const searchFilter = (search?: string | null) =>
     : undefined;
 
 export const activeFilter = (status?: 'ACTIVE' | 'INACTIVE' | 'ALL' | null) =>
-  status === 'ALL' ? undefined : status === 'INACTIVE' ? false : true;
+  status === 'ALL' ? undefined : status !== 'INACTIVE';

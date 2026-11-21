@@ -6,7 +6,7 @@ export type MailBranding = {
 
 export type MailContent = { subject: string; html: string; text: string };
 
-const escape = (value: string) =>
+const escapeHtml = (value: string) =>
   value
     .replaceAll('&', '&amp;')
     .replaceAll('<', '&lt;')
@@ -24,17 +24,17 @@ export const layout = (
     ? branding.primaryColor
     : '#0f766e';
   const header = branding.logoUrl
-    ? `<img src="${escape(branding.logoUrl)}" alt="${escape(branding.appName)}" height="40" style="display:block">`
-    : `<strong style="font-size:20px;color:${color}">${escape(branding.appName)}</strong>`;
+    ? `<img src="${escapeHtml(branding.logoUrl)}" alt="${escapeHtml(branding.appName)}" height="40" style="display:block">`
+    : `<strong style="font-size:20px;color:${color}">${escapeHtml(branding.appName)}</strong>`;
   const button = action
-    ? `<p><a href="${escape(action.url)}" style="display:inline-block;padding:12px 20px;border-radius:8px;background:${color};color:#fff;text-decoration:none;font-weight:600">${escape(action.label)}</a></p>
-<p style="font-size:12px;color:#6b7280">Se o botão não funcionar, copie este endereço: ${escape(action.url)}</p>`
+    ? `<p><a href="${escapeHtml(action.url)}" style="display:inline-block;padding:12px 20px;border-radius:8px;background:${color};color:#fff;text-decoration:none;font-weight:600">${escapeHtml(action.label)}</a></p>
+<p style="font-size:12px;color:#6b7280">Se o botão não funcionar, copie este endereço: ${escapeHtml(action.url)}</p>`
     : '';
   const html = `<!doctype html><html lang="pt-BR"><body style="margin:0;background:#f4f4f5;font-family:Arial,sans-serif;color:#111827">
 <div style="max-width:520px;margin:24px auto;background:#fff;border-radius:12px;padding:24px">
 ${header}
-<h1 style="font-size:18px;margin:24px 0 12px">${escape(title)}</h1>
-${paragraphs.map((p) => `<p style="line-height:1.5">${escape(p)}</p>`).join('\n')}
+<h1 style="font-size:18px;margin:24px 0 12px">${escapeHtml(title)}</h1>
+${paragraphs.map((p) => `<p style="line-height:1.5">${escapeHtml(p)}</p>`).join('\n')}
 ${button}
 </div></body></html>`;
   const text = [
