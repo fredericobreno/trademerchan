@@ -122,16 +122,9 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
       },
       { timeout: 60_000, maxWait: 10_000 },
     );
-    for (const callback of ctx.afterCommit ?? []) {
-      try {
-        await callback();
-      } catch (error) {
-        logger.error(
-          'After-commit callback failed',
-          error instanceof Error ? error.stack : String(error),
-        );
-      }
-    }
+    // Fire and forget: the response does not wait for push or e-mail.
+    const callbacks = ctx.afterCommit ?? [];
+    if (callbacks.length > 0) void runAfterCommit(callbacks);
     if (deferred) throw deferred;
     return result;
   }
@@ -157,6 +150,19 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
     );
   }
 }
+
+const runAfterCommit = async (callbacks: Array<() => unknown>) => {
+  for (const callback of callbacks) {
+    try {
+      await callback();
+    } catch (error) {
+      logger.error(
+        'After-commit callback failed',
+        error instanceof Error ? error.stack : String(error),
+      );
+    }
+  }
+};
 
 /** Queues work (push, e-mail) to run only after the current transaction commits. */
 export const onAfterCommit = (callback: () => unknown) => {

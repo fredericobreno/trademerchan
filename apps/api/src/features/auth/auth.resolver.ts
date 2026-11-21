@@ -1,5 +1,10 @@
 import { Args, Context, Mutation, Query, Resolver } from '@nestjs/graphql';
-import { LoginInputSchema } from 'shared/schemas';
+import {
+  changePasswordSchema,
+  LoginInputSchema,
+  requestPasswordResetSchema,
+  setPasswordSchema,
+} from 'shared/schemas';
 import {
   AnySession,
   Authenticated,
@@ -8,6 +13,7 @@ import {
 import type { GraphQLContext } from '../../core/graphql/graphql.module.js';
 import { ZodPipe } from '../../core/graphql/zod.pipe.js';
 import { MeService } from './me.service.js';
+import { PasswordService } from './password.service.js';
 import { SessionService } from './session.service.js';
 
 @Resolver()
@@ -15,6 +21,7 @@ export class AuthResolver {
   constructor(
     private readonly sessions: SessionService,
     private readonly meService: MeService,
+    private readonly passwords: PasswordService,
   ) {}
 
   @AnySession()
@@ -52,5 +59,37 @@ export class AuthResolver {
     @Context() ctx: GraphQLContext,
   ) {
     return this.sessions.selectBranch(branchId ?? null, ctx.req, ctx.res);
+  }
+
+  @Public()
+  @Query()
+  passwordToken(@Args('token') token: string) {
+    return this.passwords.status(token);
+  }
+
+  @Public()
+  @Mutation()
+  requestPasswordReset(
+    @Args(new ZodPipe(requestPasswordResetSchema)) args: { email: string },
+  ) {
+    return this.passwords.requestReset(args.email);
+  }
+
+  @Public()
+  @Mutation()
+  setPassword(
+    @Args('input', new ZodPipe(setPasswordSchema))
+    input: { token: string; password: string },
+  ) {
+    return this.passwords.setPassword(input.token, input.password);
+  }
+
+  @Authenticated()
+  @Mutation()
+  changePassword(
+    @Args('input', new ZodPipe(changePasswordSchema))
+    input: { currentPassword: string; newPassword: string },
+  ) {
+    return this.passwords.change(input.currentPassword, input.newPassword);
   }
 }

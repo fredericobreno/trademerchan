@@ -146,6 +146,7 @@ describe('multi-tenancy and RLS (e2e)', () => {
         }),
       ),
     ).rejects.toThrow('boom');
+    await new Promise((r) => setTimeout(r, 10));
     expect(calls).toEqual(['committed']);
   });
 

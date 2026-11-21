@@ -58,16 +58,20 @@ describe('e-mail (e2e)', () => {
   });
 
   it('does not throw when the transport fails', async () => {
-    const broken = new MailService({
-      get: () => undefined,
-      getOrThrow: (key: string) =>
-        ({
-          SMTP_HOST: '127.0.0.1',
-          SMTP_PORT: 1,
-          MAIL_FROM: 'x@y',
-          APP_URL_TEMPLATE: 'x',
-        })[key],
-    } as unknown as ConfigService);
+    const broken = new MailService(
+      {
+        get: () => undefined,
+        getOrThrow: (key: string) =>
+          ({
+            SMTP_HOST: '127.0.0.1',
+            SMTP_PORT: 1,
+            MAIL_FROM: 'x@y',
+            APP_URL_TEMPLATE: 'x',
+          })[key],
+      } as unknown as ConfigService,
+      undefined as never,
+      undefined as never,
+    );
     await expect(
       broken.deliver('a@b.c', { subject: 's', html: 'h', text: 't' }),
     ).resolves.toBeUndefined();

@@ -57,3 +57,42 @@ type Mutation {
   "Null selects the company context (ADMIN only)."
   selectBranch(branchId: UUID): AuthPayload!
 }
+
+enum PasswordTokenStatus {
+  VALID
+  EXPIRED
+  USED
+  INVALID
+}
+
+enum PasswordTokenPurpose {
+  FIRST_ACCESS
+  RESET
+}
+
+type PasswordTokenInfo {
+  status: PasswordTokenStatus!
+  purpose: PasswordTokenPurpose
+}
+
+input SetPasswordInput {
+  token: String!
+  password: String!
+}
+
+input ChangePasswordInput {
+  currentPassword: String!
+  newPassword: String!
+}
+
+type Query {
+  "State of a first access or reset link, before showing the form."
+  passwordToken(token: String!): PasswordTokenInfo!
+}
+
+type Mutation {
+  "Always succeeds, so it does not reveal which e-mails exist."
+  requestPasswordReset(email: String!): Boolean!
+  setPassword(input: SetPasswordInput!): Boolean!
+  changePassword(input: ChangePasswordInput!): Boolean!
+}

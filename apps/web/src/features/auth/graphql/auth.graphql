@@ -35,3 +35,22 @@ mutation SelectBranch($branchId: UUID) {
 mutation Logout {
   logout
 }
+
+query PasswordToken($token: String!) {
+  passwordToken(token: $token) {
+    status
+    purpose
+  }
+}
+
+mutation RequestPasswordReset($email: String!) {
+  requestPasswordReset(email: $email)
+}
+
+mutation SetPassword($input: SetPasswordInput!) {
+  setPassword(input: $input)
+}
+
+mutation ChangePassword($input: ChangePasswordInput!) {
+  changePassword(input: $input)
+}

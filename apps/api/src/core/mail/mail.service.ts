@@ -1,8 +1,9 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import nodemailer, { type Transporter } from 'nodemailer';
-import { onAfterCommit } from '../database/prisma.service.js';
-import type { MailContent } from './templates.js';
+import { onAfterCommit, PrismaService } from '../database/prisma.service.js';
+import { StorageService } from '../storage/storage.service.js';
+import type { MailBranding, MailContent } from './templates.js';
 
 @Injectable()
 export class MailService {
@@ -11,7 +12,11 @@ export class MailService {
   private readonly from: string;
   private readonly urlTemplate: string;
 
-  constructor(config: ConfigService) {
+  constructor(
+    config: ConfigService,
+    private readonly prisma: PrismaService,
+    private readonly storage: StorageService,
+  ) {
     const user = config.get<string>('SMTP_USER');
     const pass = config.get<string>('SMTP_PASS');
     this.transport = nodemailer.createTransport({
@@ -22,6 +27,21 @@ export class MailService {
     });
     this.from = config.getOrThrow<string>('MAIL_FROM');
     this.urlTemplate = config.getOrThrow<string>('APP_URL_TEMPLATE');
+  }
+
+  /** Logo, app name and color of the tenant, for the e-mail layout. */
+  async brandingFor(
+    tenantId: string,
+  ): Promise<MailBranding & { subdomain: string }> {
+    const t = await this.prisma.base.tenant.findUniqueOrThrow({
+      where: { id: tenantId },
+    });
+    return {
+      appName: t.appName ?? t.tradeName,
+      logoUrl: this.storage.url(t.logoKey),
+      primaryColor: t.primaryColor,
+      subdomain: t.subdomain,
+    };
   }
 
   /** Web app URL of a tenant, e.g. `http://aurora.localhost:5173/path`. */

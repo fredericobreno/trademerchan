@@ -16,11 +16,18 @@ import type { GraphQLContext } from '../../core/graphql/graphql.module.js';
 import { AccessService } from './access.service.js';
 import { AuthResolver } from './auth.resolver.js';
 import { MeService } from './me.service.js';
+import { PasswordService } from './password.service.js';
 import { SessionService } from './session.service.js';
 
 @Module({
-  providers: [AccessService, SessionService, MeService, AuthResolver],
-  exports: [AccessService, SessionService],
+  providers: [
+    AccessService,
+    SessionService,
+    MeService,
+    PasswordService,
+    AuthResolver,
+  ],
+  exports: [AccessService, SessionService, PasswordService],
 })
 export class AuthModule implements OnModuleInit {
   constructor(
