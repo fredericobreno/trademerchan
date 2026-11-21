@@ -34,3 +34,19 @@ type Mutation {
   markNotificationRead(id: UUID!): Notification!
   markAllNotificationsRead: Int!
 }
+
+input PushSubscriptionInput {
+  endpoint: String!
+  p256dh: String!
+  auth: String!
+}
+
+type Query {
+  "Public VAPID key; null when push is not configured."
+  vapidPublicKey: String
+}
+
+type Mutation {
+  subscribePush(input: PushSubscriptionInput!): Boolean!
+  unsubscribePush(endpoint: String!): Boolean!
+}

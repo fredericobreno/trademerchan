@@ -1,10 +1,15 @@
-import { Args, Mutation, Query, Resolver } from '@nestjs/graphql';
-import { Authenticated } from '../../core/context/policy.js';
+import { Args, Context, Mutation, Query, Resolver } from '@nestjs/graphql';
+import { Authenticated, Public } from '../../core/context/policy.js';
+import type { GraphQLContext } from '../../core/graphql/graphql.module.js';
 import { NotificationsService } from './notifications.service.js';
+import { PushService } from './push.service.js';
 
 @Resolver('Notification')
 export class NotificationsResolver {
-  constructor(private readonly service: NotificationsService) {}
+  constructor(
+    private readonly service: NotificationsService,
+    private readonly push: PushService,
+  ) {}
 
   @Authenticated()
   @Query()
@@ -31,5 +36,26 @@ export class NotificationsResolver {
   @Mutation()
   markAllNotificationsRead() {
     return this.service.markAllRead();
+  }
+
+  @Public()
+  @Query()
+  vapidPublicKey() {
+    return this.push.publicKey();
+  }
+
+  @Authenticated()
+  @Mutation()
+  subscribePush(
+    @Args('input') input: { endpoint: string; p256dh: string; auth: string },
+    @Context() ctx: GraphQLContext,
+  ) {
+    return this.push.subscribe(input, ctx.req.headers['user-agent']);
+  }
+
+  @Authenticated()
+  @Mutation()
+  unsubscribePush(@Args('endpoint') endpoint: string) {
+    return this.push.unsubscribe(endpoint);
   }
 }

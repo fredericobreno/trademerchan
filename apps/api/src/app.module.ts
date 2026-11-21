@@ -5,6 +5,7 @@ import { PrismaModule } from './core/database/prisma.module.js';
 import { GraphQLModule } from './core/graphql/graphql.module.js';
 import { HealthModule } from './core/health/health.module.js';
 import { MailModule } from './core/mail/mail.module.js';
+import { PushModule } from './core/push/push.module.js';
 import { StorageModule } from './core/storage/storage.module.js';
 import { AuthModule } from './features/auth/auth.module.js';
 import { BranchesModule } from './features/branches/branches.module.js';
@@ -27,6 +28,7 @@ import { UsersModule } from './features/users/users.module.js';
     HealthModule,
     StorageModule,
     MailModule,
+    PushModule,
     AuthModule,
     PlatformModule,
     BrandingModule,

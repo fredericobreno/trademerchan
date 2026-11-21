@@ -17,6 +17,7 @@ import {
 import { useSession } from '@/features/auth';
 import { formatDateTime } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { PushCard } from '../components/push-card';
 import { useOpenNotification } from '../use-open-notification';
 
 export const NotificationsPage = () => {
@@ -42,6 +43,7 @@ export const NotificationsPage = () => {
           </Button>
         }
       />
+      <PushCard />
       {items.length === 0 ? (
         <Empty className="border">
           <EmptyHeader>

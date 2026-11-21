@@ -101,6 +101,9 @@ export const useSession = () => useContext(SessionContext);
 /** Checks before logging out (e.g. offline actions not sent); false aborts. */
 export const logoutGuards: Array<(userId: string) => Promise<boolean>> = [];
 
+/** Work done once logout is confirmed, before the session ends (e.g. push). */
+export const logoutHooks: Array<() => Promise<unknown>> = [];
+
 const fromMe = (me: MeQuery['me']): State => ({
   status: 'authenticated',
   platform: me.platform,
@@ -199,6 +202,13 @@ export const SessionProvider = ({ children }: { children: ReactNode }) => {
     if (userId) {
       for (const guard of logoutGuards) {
         if (!(await guard(userId))) throw new Error('Saída cancelada.');
+      }
+    }
+    for (const hook of logoutHooks) {
+      try {
+        await hook();
+      } catch (error) {
+        console.error('Logout hook failed', error);
       }
     }
     try {

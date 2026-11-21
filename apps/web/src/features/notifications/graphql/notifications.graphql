@@ -37,3 +37,15 @@ mutation MarkNotificationRead($id: UUID!) {
 mutation MarkAllNotificationsRead {
   markAllNotificationsRead
 }
+
+query VapidPublicKey {
+  vapidPublicKey
+}
+
+mutation SubscribePush($input: PushSubscriptionInput!) {
+  subscribePush(input: $input)
+}
+
+mutation UnsubscribePush($endpoint: String!) {
+  unsubscribePush(endpoint: $endpoint)
+}
