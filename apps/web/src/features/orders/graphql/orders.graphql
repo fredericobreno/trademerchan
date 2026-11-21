@@ -1,0 +1,163 @@
+fragment OrderSummary on Order {
+  id
+  number
+  status
+  createdAt
+  offline
+  totalUnits
+  editable
+  operatorId
+  operatorName
+  client {
+    id
+    code
+    name
+    active
+  }
+  items {
+    id
+    productId
+    productName
+    quantity
+    approvedQuantity
+    unavailable
+  }
+}
+
+fragment OrderDetail on Order {
+  ...OrderSummary
+  note
+  items {
+    id
+    productId
+    productCode
+    productName
+    productActive
+    location
+    available
+    quantity
+    approvedQuantity
+    unavailable
+  }
+  history {
+    id
+    fromStatus
+    toStatus
+    justification
+    actorName
+    createdAt
+  }
+}
+
+query Orders($filter: OrderFilter, $first: Int, $after: UUID) {
+  orders(filter: $filter, first: $first, after: $after) {
+    nodes {
+      ...OrderSummary
+    }
+    pageInfo {
+      hasNextPage
+      endCursor
+    }
+  }
+}
+
+query Order($id: UUID!) {
+  order(id: $id) {
+    ...OrderDetail
+  }
+}
+
+query ClientOrders($clientId: UUID!, $first: Int, $after: UUID) {
+  clientOrders(clientId: $clientId, first: $first, after: $after) {
+    nodes {
+      ...OrderSummary
+    }
+    pageInfo {
+      hasNextPage
+      endCursor
+    }
+  }
+}
+
+query OrderFormOptions {
+  clients(status: ACTIVE) {
+    id
+    code
+    legalName
+    tradeName
+    district
+    city
+  }
+  products(status: ACTIVE) {
+    id
+    code
+    name
+    brand {
+      name
+      active
+    }
+  }
+  stock {
+    available
+    product {
+      id
+    }
+  }
+}
+
+query OrderFilterOptions {
+  clients(status: ALL) {
+    id
+    code
+    legalName
+    tradeName
+  }
+}
+
+mutation CreateOrder($input: CreateOrderInput!) {
+  createOrder(input: $input) {
+    ...OrderDetail
+  }
+}
+
+mutation UpdateOrder($id: UUID!, $input: UpdateOrderInput!) {
+  updateOrder(id: $id, input: $input) {
+    ...OrderDetail
+  }
+}
+
+mutation CancelOrder($id: UUID!, $justification: String!, $offline: Boolean) {
+  cancelOrder(id: $id, justification: $justification, offline: $offline) {
+    ...OrderDetail
+  }
+}
+
+mutation ApproveOrder($id: UUID!, $items: [ApproveItemInput!]!) {
+  approveOrder(id: $id, items: $items) {
+    ...OrderDetail
+  }
+}
+
+mutation RejectOrder($id: UUID!, $reason: String!) {
+  rejectOrder(id: $id, reason: $reason) {
+    ...OrderDetail
+  }
+}
+
+mutation AdvanceOrder($id: UUID!) {
+  advanceOrder(id: $id) {
+    ...OrderDetail
+  }
+}
+
+mutation ReturnOrder($id: UUID!, $justification: String!) {
+  returnOrder(id: $id, justification: $justification) {
+    ...OrderDetail
+  }
+}
+
+mutation UndoOrderStatus($id: UUID!) {
+  undoOrderStatus(id: $id) {
+    ...OrderDetail
+  }
+}

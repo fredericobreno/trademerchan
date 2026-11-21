@@ -9,6 +9,7 @@ import { brandingShellRoutes } from '@/features/branding';
 import { catalogShellRoutes } from '@/features/catalog';
 import { clientsShellRoutes } from '@/features/clients';
 import { notificationsShellRoutes } from '@/features/notifications';
+import { ordersBareRoutes, ordersShellRoutes } from '@/features/orders';
 import { platformBareRoutes, platformShellRoutes } from '@/features/platform';
 import { stockShellRoutes } from '@/features/stock';
 import { usersShellRoutes } from '@/features/users';
@@ -27,16 +28,24 @@ const shellRoutes: RouteObject[] = [
   ...catalogShellRoutes,
   ...clientsShellRoutes,
   ...stockShellRoutes,
+  ...ordersShellRoutes,
 ];
 
 /** Screens outside the shell (login, pick list). */
 const bareRoutes: RouteObject[] = [...authBareRoutes, ...platformBareRoutes];
+
+/** Bare screens that still need a session (pick list). */
+const sessionBareRoutes: RouteObject[] = [...ordersBareRoutes];
 
 export const router = createBrowserRouter([
   {
     element: <RootLayout />,
     children: [
       ...bareRoutes,
+      ...sessionBareRoutes.map((route) => ({
+        ...route,
+        element: <RequireSession>{route.element}</RequireSession>,
+      })),
       {
         element: (
           <RequireSession>

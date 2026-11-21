@@ -28,10 +28,12 @@ export const ReasonDialog = ({
   label?: string;
   confirmLabel: string;
   destructive?: boolean;
-  onConfirm: (reason: string) => boolean;
+  /** Closes when it resolves true. */
+  onConfirm: (reason: string) => boolean | Promise<boolean>;
 }) => {
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
 
   return (
     <Dialog
@@ -64,9 +66,14 @@ export const ReasonDialog = ({
           </Button>
           <Button
             variant={destructive ? 'destructive' : 'default'}
-            disabled={!reason.trim()}
-            onClick={() => {
-              if (onConfirm(reason.trim())) setOpen(false);
+            disabled={!reason.trim() || busy}
+            onClick={async () => {
+              setBusy(true);
+              try {
+                if (await onConfirm(reason.trim())) setOpen(false);
+              } finally {
+                setBusy(false);
+              }
             }}
           >
             {confirmLabel}
