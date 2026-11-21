@@ -1,10 +1,17 @@
 import { Module } from '@nestjs/common';
+import { AuditModule } from './core/audit/audit.module.js';
 import { ConfigModule } from './core/config/config.module.js';
 import { PrismaModule } from './core/database/prisma.module.js';
 import { GraphQLModule } from './core/graphql/graphql.module.js';
 import { HealthModule } from './core/health/health.module.js';
 
 @Module({
-  imports: [ConfigModule, PrismaModule, GraphQLModule, HealthModule],
+  imports: [
+    ConfigModule,
+    PrismaModule,
+    AuditModule,
+    GraphQLModule,
+    HealthModule,
+  ],
 })
 export class AppModule {}

@@ -5,3 +5,25 @@ type Query {
   "Liveness check."
   health: String!
 }
+
+"Status filter of registries that can be deactivated."
+enum ActiveFilter {
+  ACTIVE
+  INACTIVE
+  ALL
+}
+
+type PageInfo {
+  hasNextPage: Boolean!
+  endCursor: UUID
+}
+
+"Registries with a user-chosen code, unique per company."
+enum CodeEntity {
+  BRANCH_GROUP
+  BRANCH
+  BRAND
+  PRODUCT
+  CLIENT
+  USER
+}
