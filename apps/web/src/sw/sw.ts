@@ -18,7 +18,12 @@ cleanupOutdatedCaches();
 // Every navigation opens the cached app shell; the API is never cached.
 registerRoute(
   new NavigationRoute(createHandlerBoundToURL('/index.html'), {
-    denylist: [/^\/graphql/, /^\/manifest\.webmanifest/, /^\/imports/],
+    denylist: [
+      /^\/graphql/,
+      /^\/manifest\.webmanifest/,
+      /^\/imports/,
+      /^\/templates\//,
+    ],
   }),
 );
 
