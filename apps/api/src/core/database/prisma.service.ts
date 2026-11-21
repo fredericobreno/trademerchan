@@ -13,6 +13,7 @@ import {
   type RequestContext,
   runWithContext,
 } from '../context/request-context.js';
+import { reportError } from '../observability/error-reporter.js';
 
 const logger = new Logger('Database');
 
@@ -156,6 +157,7 @@ const runAfterCommit = async (callbacks: Array<() => unknown>) => {
     try {
       await callback();
     } catch (error) {
+      reportError(error, { stage: 'after-commit' });
       logger.error(
         'After-commit callback failed',
         error instanceof Error ? error.stack : String(error),

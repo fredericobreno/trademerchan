@@ -24,6 +24,8 @@ const envSchema = z.object({
   MAIL_FROM: z.string().default('no-reply@trademerchan.localhost'),
   APP_URL_TEMPLATE: z.string().default('http://{subdomain}.localhost:5173'),
   JWT_SECRET: z.string().min(32),
+  SENTRY_DSN: z.string().optional(),
+  APP_RELEASE: z.string().optional(),
   VAPID_PUBLIC_KEY: z.string().optional(),
   VAPID_PRIVATE_KEY: z.string().optional(),
   VAPID_SUBJECT: z.string().default('mailto:suporte@trademerchan.localhost'),

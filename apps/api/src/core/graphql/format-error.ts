@@ -1,5 +1,7 @@
 import { Logger } from '@nestjs/common';
 import type { GraphQLFormattedError } from 'graphql';
+import { currentContext } from '../context/request-context.js';
+import { reportError } from '../observability/error-reporter.js';
 import { ERROR_CODES } from './errors.js';
 
 const logger = new Logger('GraphQL');
@@ -27,6 +29,11 @@ export const formatError = (
     formatted.message,
     error instanceof Error ? error.stack : undefined,
   );
+  const ctx = currentContext();
+  reportError(error, {
+    tenant: ctx?.tenant?.subdomain ?? (ctx?.platform ? 'admin' : 'none'),
+    operation: String(formatted.path?.[0] ?? 'unknown'),
+  });
   return {
     message: 'Erro inesperado. Tente novamente.',
     path: formatted.path,
