@@ -86,8 +86,10 @@ jobs:
           docker logs seaweedfs
           exit 1
       - run: pnpm install --frozen-lockfile
-      - name: Build shared package
-        run: pnpm --filter shared build
+      - name: Build shared package and Prisma client
+        run: |
+          pnpm --filter shared build
+          pnpm --filter api db:generate
       - name: Prepare database roles and bucket
         run: |
           pnpm --filter api db:setup
