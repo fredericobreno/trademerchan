@@ -14,7 +14,8 @@ Delete `apps/prototype` once every screen exists in `apps/web`.
 
 ## Acceptance criteria
 
-- [ ] `pnpm build`, `pnpm lint` and the E2E suite pass without the prototype.
+- [x] `pnpm build`, `pnpm lint` and the E2E suite pass without the prototype.
+- [x] Every one of the 30 prototype routes exists in `apps/web` (checked on 2026-11-27); the `prototype` branch and `apps/prototype` were removed.
 
 ## Dependencies to confirm
 

@@ -1,0 +1,107 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: "24"
+
+jobs:
+  checks:
+    name: Lint, typecheck and unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+
+  integration:
+    name: API integration and E2E
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: trademerchan
+          POSTGRES_PASSWORD: ci-owner-password
+          POSTGRES_DB: trademerchan
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U trademerchan -d trademerchan"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      mailpit:
+        image: axllent/mailpit:v1.32.0
+        ports:
+          - 1025:1025
+          - 8025:8025
+    # Throwaway values: CI has no real secret.
+    env:
+      MIGRATION_DATABASE_URL: postgresql://trademerchan:ci-owner-password@localhost:5432/trademerchan?schema=public
+      DATABASE_URL: postgresql://trademerchan_app:ci-app-password@localhost:5432/trademerchan?schema=public
+      APP_BASE_DOMAIN: localhost
+      S3_ENDPOINT: http://localhost:8333
+      S3_REGION: us-east-1
+      S3_BUCKET: trademerchan
+      S3_PUBLIC_URL: http://localhost:8333/trademerchan
+      AWS_ACCESS_KEY_ID: ci-access-key
+      AWS_SECRET_ACCESS_KEY: ci-secret-key-0123456789
+      SMTP_HOST: localhost
+      SMTP_PORT: "1025"
+      MAIL_FROM: no-reply@trademerchan.localhost
+      APP_URL_TEMPLATE: http://{subdomain}.localhost:5173
+      JWT_SECRET: ci-jwt-secret-0123456789-0123456789-0123
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      # SeaweedFS needs a command, which service containers cannot set.
+      - name: Start SeaweedFS (S3)
+        run: |
+          docker run -d --name seaweedfs -p 8333:8333 \
+            -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY \
+            chrislusf/seaweedfs:4.50 server -dir=/data -ip.bind=0.0.0.0 -s3 -s3.port=8333
+          for i in $(seq 1 30); do curl -s -o /dev/null http://localhost:8333 && exit 0; sleep 2; done
+          docker logs seaweedfs
+          exit 1
+      - run: pnpm install --frozen-lockfile
+      - name: Build shared package
+        run: pnpm --filter shared build
+      - name: Prepare database roles and bucket
+        run: |
+          pnpm --filter api db:setup
+          pnpm --filter api s3:setup
+      - name: API integration tests
+        run: pnpm --filter api test:e2e
+      - name: Install Playwright browser
+        run: pnpm --filter web exec playwright install --with-deps chromium
+      - name: E2E tests
+        run: pnpm --filter web test:e2e
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-results
+          path: apps/web/test-results
+          retention-days: 7
