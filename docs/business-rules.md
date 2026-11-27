@@ -211,7 +211,7 @@ Status final nunca é desfeito.
 ### Consulta de pedidos
 
 - O OPERATOR vê só os próprios pedidos, em "Meus pedidos". "Meus pedidos" precisa de conexão.
-- O OPERATOR vê o histórico de pedidos de um cliente.
+- O OPERATOR vê o histórico de pedidos de um cliente: todos os pedidos do cliente na filial, com status e itens. Ele só abre o detalhe dos próprios pedidos.
 - Filtros da lista de pedidos: status, cliente, data, número e OPERATOR.
 - A lista de pedidos do BACK_OFFICE atualiza em tempo real.
 

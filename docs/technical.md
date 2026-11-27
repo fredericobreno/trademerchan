@@ -22,6 +22,75 @@ As regras de negócio estão em [business-rules.md](business-rules.md).
 - **Web:** React + Vite (`apps/web`), shadcn/ui + Tailwind, Apollo Client com documentos tipados gerados pelo preset `client` do GraphQL Code Generator.
 - **Testes E2E:** Playwright.
 
+### Estrutura de pastas
+
+- O código é organizado por feature. Cada feature junta o que é dela: SDL, schema do Prisma, módulo da API, telas e testes.
+- O que não pertence a uma feature fica em `core/` (infraestrutura, sem regra de negócio) ou nas pastas compartilhadas do web.
+- A mesma feature tem o mesmo nome no `packages/shared`, na API e no web.
+
+```
+apps/
+  api/
+    prisma/
+      schema/                 # um arquivo .prisma por feature
+      migrations/
+    src/
+      main.ts
+      app.module.ts
+      core/                   # config, database, graphql, mail, storage, push, realtime
+      features/
+        <feature>/
+          <feature>.module.ts
+          <feature>.resolver.ts
+          <feature>.service.ts
+          <feature>.service.spec.ts
+    test/                     # testes de integração da API, com Postgres
+  web/
+    e2e/                      # Playwright
+    src/
+      main.tsx
+      app/                    # providers, rotas, layout (menu, seletor de filial), PWA
+      components/ui/          # shadcn (gerado)
+      components/             # componentes usados por mais de uma feature
+      lib/                    # Apollo Client, formatação, tema, utilitários
+      features/
+        <feature>/
+          pages/
+          components/
+          graphql/            # operações GraphQL da feature
+          routes.tsx
+          index.ts            # o que outras features podem importar
+packages/
+  shared/
+    codegen.ts
+    src/
+      core/                   # escalares, papéis, validadores (CNPJ, CPF, senha, subdomínio)
+      <feature>/
+        <feature>.graphql     # SDL: fonte da verdade do contrato
+        <feature>.schemas.ts  # refinamentos Zod escritos à mão
+      generated/              # saída do GraphQL Code Generator
+```
+
+- **Features:**
+  - `platform`: empresas e ADMINs (SUPER_ADMIN).
+  - `auth`: login, sessão, troca de filial, senha.
+  - `branding`: white-label e manifest do PWA.
+  - `branches`: filiais e grupos de filiais.
+  - `users`: usuários e vínculos com filiais.
+  - `catalog`: marcas e produtos.
+  - `clients`: clientes.
+  - `stock`: saldo, ledger, entradas, saídas, motivos, endereço, mínimo e transferências.
+  - `orders`: pedidos, aprovação, fluxo de status e lista de separação.
+  - `notifications`: central de notificações, push e tempo real.
+  - `sync`: PWA offline, sync down e outbox.
+  - `imports`: template e importação da planilha.
+  - `audit`: tela de auditoria.
+- **Fronteiras:**
+  - Na API, uma feature usa outra só pelos providers que o módulo dela exporta.
+  - No web, uma feature importa de outra só o que está no `index.ts` dela.
+  - `core/` nunca importa de `features/`.
+- Arquivos levam o nome da feature como prefixo (`orders.service.ts`). Testes ficam ao lado do arquivo testado (`*.spec.ts`).
+
 ### Apps cliente
 
 - Um único app web responsivo, instalável como PWA. Todo layout precisa funcionar no web e no mobile.
@@ -64,8 +133,11 @@ As regras de negócio estão em [business-rules.md](business-rules.md).
       USING (tenant_id = current_setting('app.tenant_id')::uuid);
     ```
   - Uma extensão do Prisma Client (`$extends`) abre uma transação por requisição e chama `set_config('app.tenant_id', $1, true)` antes das queries. Ela não injeta `where`: quem filtra é o banco, inclusive em `$queryRaw`/`$executeRaw`.
-  - Nos inserts, a coluna `tenant_id` tem default `current_setting('app.tenant_id')::uuid`.
-  - A API conecta com um role do Postgres que não é dono das tabelas nem superuser. As migrations rodam com outro role.
+  - Nos inserts, a coluna `tenant_id` tem default `app_current_tenant()` (o valor de `app.tenant_id`).
+  - Cada migration que cria tabela com `tenant_id` chama `SELECT app_enable_tenant_rls('<tabela>')`, que liga e força o RLS, cria a policy, o default e a FK para `tenants`.
+  - A API conecta com um role do Postgres que não é dono das tabelas nem superuser (`trademerchan_app`, `DATABASE_URL`). As migrations e os scripts rodam com o dono das tabelas (`MIGRATION_DATABASE_URL`).
+  - `pnpm db:setup` cria o role da API e o banco de testes (`<banco>_test`). Idempotente.
+  - Fora de uma transação, cada query roda numa transação curta que define o tenant. Os resolvers raiz (Query/Mutation) rodam numa transação por resolver.
   - No login, `app.tenant_id` vem do subdomínio.
   - O que não pertence a um tenant (tabela de empresas, usuário SUPER_ADMIN) fica fora do RLS.
 - Usuários são únicos por `(tenantId, email)`: o mesmo e-mail pode ter uma conta em cada tenant.
@@ -190,6 +262,8 @@ As regras de negócio estão em [business-rules.md](business-rules.md).
 - O usuário recebe notificações de todas as suas filiais. O payload leva o `branchId`; ao abrir uma notificação de outra filial, o web troca de filial.
 - Sem retry: falha no envio de push ou e-mail é registrada no log e descartada.
 - No iOS, web push só funciona com o PWA instalado na tela de início (iOS 16.4+).
+- As chaves VAPID vêm de `VAPID_PUBLIC_KEY`/`VAPID_PRIVATE_KEY` (`pnpm --filter api vapid-keys` gera um par). Sem elas, o push fica desligado e só a central de notificações funciona.
+- O link do push leva `?branch=<id>`; o web troca para essa filial antes de abrir a tela.
 
 ### Tempo real
 
@@ -205,7 +279,7 @@ As regras de negócio estão em [business-rules.md](business-rules.md).
 - As imagens são públicas para leitura e servidas por CDN.
 - O upload vai direto para o S3 via presigned POST, não pelo GraphQL.
   - A policy do POST tem uma condição `content-length-range` (máx. 4 MB) e uma condição de `Content-Type`. O S3 rejeita arquivos fora delas.
-  - O SeaweedFS interpreta `content-length-range` (verificado no código-fonte da 4.50, ainda não testado).
+  - O SeaweedFS respeita `content-length-range` (coberto por teste de integração).
   - O web valida formato e tamanho antes do upload, para dar retorno rápido.
   - Imagem maior que 1680x1050 é redimensionada no web antes do upload.
 - Formatos: jpg, jpeg, png. Dimensões máximas: 1680x1050. Tamanho máximo: 4 MB.
@@ -216,6 +290,8 @@ As regras de negócio estão em [business-rules.md](business-rules.md).
 - Regras de negócio e abas do template: ver "Migração de dados" em [business-rules.md](business-rules.md).
 - O template é um `.xlsx` estático servido pelo web. As listas suspensas (Papel, UF) são fixas, então não é preciso gerar um template por tenant.
 - Arquivo de no máximo 5 MB. A importação é síncrona: quem importa espera o resultado na tela.
+- O envio é `POST /imports` (multipart, campo `file`), com a mesma autenticação do GraphQL. REST em vez de upload GraphQL: sem dependência extra e sem o header de preflight do CSRF.
+- O template é gerado por `pnpm --filter api import-template` a partir das definições das abas em `packages/shared` (o mesmo código lê a planilha) e fica em `apps/web/public/templates/importacao.xlsx`. A linha de exemplo do template é ignorada se não for alterada.
 - A API lê o arquivo enviado com ExcelJS, valida cada linha com Zod e grava tudo em uma única transação no banco.
   - ExcelJS em vez de SheetJS (`xlsx`): o ExcelJS tem mais downloads semanais no npm (~28M contra ~15M em nov/2026), e o pacote `xlsx` no npm parou na 0.18.5; as versões novas do SheetJS só são publicadas no CDN do SheetJS.
 - Upsert pelo `code` de cada entidade; a importação nunca exclui registros existentes.
@@ -237,9 +313,15 @@ As regras de negócio estão em [business-rules.md](business-rules.md).
 ### Produção
 
 - Um único ambiente: produção.
-- E-mail: Resend.
-- Imagens: S3 com CDN.
-- Rastreio de erros: GlitchTip. Ainda não configurado.
+- **Hospedagem:** uma VPS (Hetzner ou DigitalOcean) com Docker Compose rodando o Caddy (com o build do web) e a API, em uma única instância (o PubSub do tempo real fica em memória).
+- **Banco:** Postgres 18 gerenciado pelo provedor, na mesma região, com backup diário e recuperação para um ponto no tempo.
+- **Proxy:** Caddy atende `*.<domínio>` com certificado curinga por DNS-01 (Cloudflare), mantém o header `Host`, encaminha `/graphql` (HTTP e WebSocket), `/manifest.webmanifest`, `/imports` e `/healthz` para a API e serve o web na mesma origem.
+- **DNS:** Cloudflare.
+- E-mail: Resend, por SMTP (`smtp.resend.com`).
+- Imagens: AWS S3 com CloudFront. O S3 aceita presigned POST com `content-length-range`, que limita o upload a 4 MB; um provedor sem presigned POST não serve.
+- **Deploy:** imagens no GHCR; o GitHub Actions publica após o CI e aprovação manual, roda `prisma migrate deploy` antes de subir a nova API e faz rollback reimplantando o SHA anterior. As migrations precisam ser compatíveis com a versão anterior (adicionar, nunca remover ou renomear na mesma release).
+- Tarefas de publicação: [tasks/release](tasks/README.md#execution-order).
+- Rastreio de erros: GlitchTip (protocolo do Sentry). A API usa `@sentry/node` e o web `@sentry/react`, ligados só com `SENTRY_DSN` (API) e `VITE_SENTRY_DSN` (web). Vão só erros inesperados, com a tag do subdomínio; sem dados pessoais, tracing ou replay. O GlitchTip é o plano hospedado (glitchtip.com), com um projeto para a API e outro para o web.
 
 ### Desenvolvimento local
 
@@ -250,10 +332,10 @@ As regras de negócio estão em [business-rules.md](business-rules.md).
 - **S3 local:** SeaweedFS (`chrislusf/seaweedfs`), API S3 em `http://localhost:8333`.
   - Escolhido em vez do MinIO porque o repositório do MinIO Community Edition foi arquivado em 2026 e parou de publicar imagens Docker oficiais em 2025.
   - As credenciais vêm de `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` em `apps/api/.env`. Sem elas, o SeaweedFS aceita requisições anônimas.
-  - O bucket (`S3_BUCKET`) ainda não é criado automaticamente.
+  - `pnpm --filter api s3:setup` cria o bucket (`S3_BUCKET`) com leitura pública e CORS. Idempotente.
+  - Com `AWS_ACCESS_KEY_ID`/`AWS_SECRET_ACCESS_KEY` definidos, o SeaweedFS valida as assinaturas do presigned POST (sem elas, rejeita requisições assinadas).
 - **E-mail local:** o Mailpit captura todo e-mail que a API envia (ex.: recuperação de senha). SMTP em `localhost:1025`, interface web em `http://localhost:8025`. Nada é entregue em caixas de entrada reais.
 
 ## Em aberto
 
-- Hospedagem (AWS, GCP, VPS ou outra).
-- Provedor do S3 e da CDN em produção. Depende da hospedagem.
+- Domínio de produção.
