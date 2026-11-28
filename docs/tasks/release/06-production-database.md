@@ -17,5 +17,5 @@ Create the production database the same way as locally, with RLS and two roles, 
 
 ## Acceptance criteria
 
-- [ ] On an empty Postgres 18: `db:setup --production`, then `migrate deploy`, then the API starts with the app role and the RLS isolation test passes against it.
-- [ ] `db:seed` with `NODE_ENV=production` exits with an error and writes nothing.
+- [x] On an empty Postgres 18: `db:setup --production`, then `migrate deploy`, then the API starts with the app role and the RLS isolation test passes against it.
+- [x] `db:seed` with `NODE_ENV=production` exits with an error and writes nothing.

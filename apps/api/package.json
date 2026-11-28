@@ -24,7 +24,7 @@
     "db:studio": "prisma studio",
     "typecheck": "prisma generate && tsc --noEmit",
     "db:setup": "node scripts/db-setup.ts",
-    "db:deploy": "prisma migrate deploy",
+    "release": "prisma migrate deploy",
     "s3:setup": "node scripts/s3-setup.ts",
     "db:seed": "nest build && node dist/scripts/seed.js",
     "db:test:prepare": "node --import ./test/support/env.ts ./node_modules/prisma/build/index.js migrate deploy && nest build && node --import ./test/support/env.ts dist/scripts/seed.js --reset",

@@ -8,6 +8,10 @@ import { PrismaClient } from '../generated/prisma/client.js';
 import { sections } from './seed-sections.js';
 
 const main = async () => {
+  // Dev data (known passwords) must never reach production.
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('The seed does not run with NODE_ENV=production');
+  }
   const url = process.env.MIGRATION_DATABASE_URL;
   if (!url) throw new Error('MIGRATION_DATABASE_URL is missing');
   const db = new PrismaClient({

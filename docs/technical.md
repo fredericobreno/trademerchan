@@ -136,7 +136,7 @@ packages/
   - Nos inserts, a coluna `tenant_id` tem default `app_current_tenant()` (o valor de `app.tenant_id`).
   - Cada migration que cria tabela com `tenant_id` chama `SELECT app_enable_tenant_rls('<tabela>')`, que liga e força o RLS, cria a policy, o default e a FK para `tenants`.
   - A API conecta com um role do Postgres que não é dono das tabelas nem superuser (`trademerchan_app`, `DATABASE_URL`). As migrations e os scripts rodam com o dono das tabelas (`MIGRATION_DATABASE_URL`).
-  - `pnpm db:setup` cria o role da API e o banco de testes (`<banco>_test`). Idempotente.
+  - `pnpm db:setup` cria (ou atualiza a senha de) o role da API a partir de `DATABASE_URL` e o banco de testes (`<banco>_test`). Idempotente. Falha se o role não se chamar `trademerchan_app` (as migrations dão grant a ele pelo nome) ou se tiver `SUPERUSER`, `BYPASSRLS`, `CREATEROLE` ou `CREATEDB`.
   - Fora de uma transação, cada query roda numa transação curta que define o tenant. Os resolvers raiz (Query/Mutation) rodam numa transação por resolver.
   - No login, `app.tenant_id` vem do subdomínio.
   - O que não pertence a um tenant (tabela de empresas, usuário SUPER_ADMIN) fica fora do RLS.
@@ -315,6 +315,13 @@ packages/
 - Um único ambiente: produção.
 - **Hospedagem:** uma VPS (Hetzner ou DigitalOcean) com Docker Compose rodando o Caddy (com o build do web) e a API, em uma única instância (o PubSub do tempo real fica em memória).
 - **Banco:** Postgres 18 gerenciado pelo provedor, na mesma região, com backup diário e recuperação para um ponto no tempo.
+  - O usuário admin do provedor não é superuser. Com ele, crie o role de migração (`trademerchan`, `LOGIN CREATEROLE`) e o banco com esse role como dono, para que ele seja dono das tabelas e do schema `public`.
+  - Role da API, caminho 1: `db:setup --production` (ou com `NODE_ENV=production`), com `MIGRATION_DATABASE_URL` e `DATABASE_URL` de produção. Cria `trademerchan_app` com só `LOGIN` e senha, dá `CONNECT` e não cria o banco de testes.
+  - Caminho 2, se o provedor não permitir `CREATEROLE`: crie `trademerchan_app` no console do provedor, sem nenhum outro atributo, e rode `db:setup --production` do mesmo jeito: ele só atualiza a senha, confere os atributos e dá o `CONNECT`.
+  - Ordem na primeira vez: `db:setup --production`, depois `pnpm --filter api release` (`prisma migrate deploy` com `MIGRATION_DATABASE_URL`), porque as migrations dão grant ao role da API. O deploy roda `release` antes de subir a nova API.
+  - `db:seed` recusa rodar com `NODE_ENV=production`.
+  - O role de migração não é superuser, então o `FORCE ROW LEVEL SECURITY` vale para ele também: uma migration que mexe em dados de tabela com `tenant_id` precisa definir `app.tenant_id` para cada tenant.
+  - SUPER_ADMIN: no container da API, `node dist/scripts/create-super-admin.js --name "<nome>" --email <e-mail>`. A senha é pedida no terminal; não passe `SUPER_ADMIN_PASSWORD` na linha de comando, que fica no histórico do shell.
 - **Proxy:** Caddy atende `*.<domínio>` com certificado curinga por DNS-01 (Cloudflare), mantém o header `Host`, encaminha `/graphql` (HTTP e WebSocket), `/manifest.webmanifest`, `/imports` e `/healthz` para a API e serve o web na mesma origem.
 - **DNS:** Cloudflare.
 - E-mail: Resend, por SMTP (`smtp.resend.com`).
