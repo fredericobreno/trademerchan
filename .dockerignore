@@ -1,0 +1,16 @@
+**/node_modules
+**/dist
+**/.turbo
+**/coverage
+**/*.log
+**/*.tsbuildinfo
+**/.env*
+!**/.env.example
+.git
+.github
+.claude
+docs
+apps/web/test-results
+apps/web/playwright-report
+apps/api/src/generated
+packages/shared/src/generated

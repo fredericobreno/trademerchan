@@ -326,6 +326,10 @@ packages/
 - **DNS:** Cloudflare.
 - E-mail: Resend, por SMTP (`smtp.resend.com`).
 - Imagens: AWS S3 com CloudFront. O S3 aceita presigned POST com `content-length-range`, que limita o upload a 4 MB; um provedor sem presigned POST não serve.
+- **Imagens:** construídas da raiz do repositório.
+  - API: `apps/api/Dockerfile`. Node 24 slim, usuário `node`, `HEALTHCHECK` em `/healthz`. Leva `prisma/`, o Prisma CLI e `scripts/`, então a mesma imagem roda `npx prisma migrate deploy`, `node scripts/db-setup.ts --production`, `node dist/scripts/create-super-admin.js` e `node scripts/vapid-keys.ts`.
+  - Web: `apps/web/Dockerfile`, com `VITE_SENTRY_DSN` e `VITE_APP_RELEASE` como build args. A imagem final só tem `/dist`, que a imagem do proxy copia.
+  - O pacote `shared` publica `dist` e os `.graphql` de `src` (a API lê o schema em tempo de execução).
 - **Deploy:** imagens no GHCR; o GitHub Actions publica após o CI e aprovação manual, roda `prisma migrate deploy` antes de subir a nova API e faz rollback reimplantando o SHA anterior. As migrations precisam ser compatíveis com a versão anterior (adicionar, nunca remover ou renomear na mesma release).
 - Tarefas de publicação: [tasks/release](tasks/README.md#execution-order).
 - Rastreio de erros: GlitchTip (protocolo do Sentry). A API usa `@sentry/node` e o web `@sentry/react`, ligados só com `SENTRY_DSN` (API) e `VITE_SENTRY_DSN` (web). Vão só erros inesperados, com a tag do subdomínio; sem dados pessoais, tracing ou replay. O GlitchTip é o plano hospedado (glitchtip.com), com um projeto para a API e outro para o web.

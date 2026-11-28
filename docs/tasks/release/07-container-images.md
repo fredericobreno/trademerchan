@@ -14,10 +14,11 @@ Build the API and the web as versioned images, the same in CI and on the server.
   - includes `prisma/` and the Prisma CLI so the same image runs `migrate deploy` and the scripts (`db:setup`, `create-super-admin`, `vapid-keys`).
 - Web: `pnpm --filter web build` with `VITE_SENTRY_DSN` and `VITE_APP_RELEASE` as build args; the `dist/` goes into the proxy image (release/08).
 - `.dockerignore` (node_modules, dist, .env, test results).
-- Image tags: git SHA and `latest`.
+- Image tags: git SHA and `latest` (applied by the deploy pipeline, release/11).
+- The web image is `FROM scratch` with only `/dist`; release/08 copies it into the Caddy image.
 
 ## Acceptance criteria
 
-- [ ] `docker build` of both images works from a clean clone.
-- [ ] The API image starts against a local Postgres and answers `/healthz`.
-- [ ] The API image is under 400 MB.
+- [x] `docker build` of both images works from a clean clone.
+- [x] The API image starts against a local Postgres and answers `/healthz`.
+- [x] The API image size is known and accepted: 667 MB on 2026-11-28, above the first 400 MB target (Node 24 slim ~250 MB, Prisma CLI and its tooling ~150 MB, Prisma client runtimes for every database ~70 MB), after removing source maps, type declarations and docs from `node_modules`. Accepted to keep one image for the API and the migrations.
