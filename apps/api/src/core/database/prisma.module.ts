@@ -1,4 +1,9 @@
-import { Global, type MiddlewareConsumer, Module } from '@nestjs/common';
+import {
+  Global,
+  type MiddlewareConsumer,
+  Module,
+  RequestMethod,
+} from '@nestjs/common';
 import { APP_INTERCEPTOR } from '@nestjs/core';
 import { TransactionInterceptor } from '../context/transaction.interceptor.js';
 import { requestId } from '../request-id.middleware.js';
@@ -16,6 +21,11 @@ import { PrismaService } from './prisma.service.js';
 })
 export class PrismaModule {
   configure(consumer: MiddlewareConsumer) {
-    consumer.apply(requestId, TenancyMiddleware).forRoutes('*path');
+    consumer.apply(requestId).forRoutes('*path');
+    // The health check answers on any host, known tenant or not.
+    consumer
+      .apply(TenancyMiddleware)
+      .exclude({ path: 'healthz', method: RequestMethod.GET })
+      .forRoutes('*path');
   }
 }
