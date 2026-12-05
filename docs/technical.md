@@ -339,6 +339,14 @@ packages/
   - Limite de corpo de 6 MB.
 - **Compose:** `deploy/compose.yml` com `proxy` e `api`, `restart: unless-stopped`, volumes do Caddy para os certificados e rotação de log (10 MB × 5). As imagens vêm de `PROXY_IMAGE`/`API_IMAGE` com a tag `IMAGE_TAG`, que também vira `APP_RELEASE` da API.
   - Variáveis em dois arquivos fora do repositório, um por serviço, para a API não ver o token da Cloudflare: `deploy/api.env` e `deploy/proxy.env` (modelos `*.env.example`).
+- **Segredos:** nenhum fica no repositório (que é público). Onde vive cada um e quem lê:
+  - Na VPS, `~deploy/trademerchan/api.env` e `proxy.env` (modo 600, dono `deploy`). Leem só o `deploy` e o admin `ubuntu` (sudo). O `api.env` tem as URLs do banco (senhas do role de migração e do `trademerchan_app`), `JWT_SECRET`, o par VAPID e `SMTP_PASS`; o `proxy.env` tem o `CLOUDFLARE_API_TOKEN`.
+  - No gerenciador de senhas do dono: a senha do role `trademerchan`, o token da Cloudflare e a chave SMTP do Resend. A senha do `trademerchan_app`, o `JWT_SECRET` e o par VAPID são gerados direto no `api.env` e não têm outra cópia.
+  - No GitHub, environment `production` (aprovação obrigatória do dono, só a branch `main`): secrets `SSH_PRIVATE_KEY` (chave só de deploy, `restrict` no `authorized_keys` do `deploy`), `SSH_KNOWN_HOSTS` e `SSH_HOST`; variáveis `APP_BASE_DOMAIN` e `VITE_SENTRY_DSN`. Sem token do GHCR: a VPS faz `docker login` com o `GITHUB_TOKEN` do job, que expira no fim dele, e `docker logout` logo após o pull.
+  - O DSN do GlitchTip não é segredo (o do web vai no bundle).
+  - Trocar o `JWT_SECRET`: editar o `api.env` e `docker compose up -d api`. Todos os tokens deixam de valer, então todo mundo faz login de novo.
+  - Trocar o par VAPID: gerar com `node scripts/vapid-keys.ts` no container da API, editar o `api.env` e reiniciar a API. As inscrições de push antigas param de funcionar; cada aparelho precisa ativar as notificações de novo.
+  - Trocar a senha do `trademerchan_app`: editar a `DATABASE_URL` e rodar `node scripts/db-setup.ts --production` no container da API, que aplica a nova senha, e reiniciar a API.
 - **DNS:** Cloudflare.
 - E-mail: Resend, por SMTP (`smtp.resend.com`).
 - Imagens: AWS S3 com CloudFront. O S3 aceita presigned POST com `content-length-range`, que limita o upload a 4 MB; um provedor sem presigned POST não serve.
