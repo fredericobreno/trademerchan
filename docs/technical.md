@@ -323,12 +323,20 @@ packages/
   - O role de migração não é superuser, então o `FORCE ROW LEVEL SECURITY` vale para ele também: uma migration que mexe em dados de tabela com `tenant_id` precisa definir `app.tenant_id` para cada tenant.
   - SUPER_ADMIN: no container da API, `node dist/scripts/create-super-admin.js --name "<nome>" --email <e-mail>`. A senha é pedida no terminal; não passe `SUPER_ADMIN_PASSWORD` na linha de comando, que fica no histórico do shell.
 - **Proxy:** Caddy atende `*.<domínio>` com certificado curinga por DNS-01 (Cloudflare), mantém o header `Host`, encaminha `/graphql` (HTTP e WebSocket), `/manifest.webmanifest`, `/imports` e `/healthz` para a API e serve o web na mesma origem.
+  - Imagem `deploy/proxy/Dockerfile`: builda o web (build args `VITE_SENTRY_DSN` e `VITE_APP_RELEASE`) e o Caddy com `xcaddy` e os módulos `caddy-dns/cloudflare` e `mholt/caddy-ratelimit`. Configuração em `deploy/proxy/Caddyfile`.
+  - `TLS_MODE=cloudflare` (padrão) usa DNS-01; `TLS_MODE=internal` usa a CA local do Caddy, para testar com `APP_BASE_DOMAIN=localhost`.
+  - Cache: `/assets/*` por um ano (`immutable`); todo o resto (`index.html`, `sw.js`, `/templates/*`, rotas da SPA) com `no-cache`.
+  - Headers: HSTS, `nosniff`, `Referrer-Policy` e CSP. As origens extras da CSP (CloudFront, endpoint de upload do S3, GlitchTip) vêm de `CSP_IMG_SRC` e `CSP_CONNECT_SRC`.
+  - Rate limit de 300 requisições por minuto por IP em `/graphql` (`GRAPHQL_RATE_LIMIT`); o bloqueio de 5 senhas erradas por conta continua na API. O DNS na Cloudflare fica sem proxy (nuvem cinza), para o Caddy ver o IP do cliente.
+  - Limite de corpo de 6 MB.
+- **Compose:** `deploy/compose.yml` com `proxy` e `api`, `restart: unless-stopped`, volumes do Caddy para os certificados e rotação de log (10 MB × 5). As imagens vêm de `PROXY_IMAGE`/`API_IMAGE` com a tag `IMAGE_TAG`, que também vira `APP_RELEASE` da API.
+  - Variáveis em dois arquivos fora do repositório, um por serviço, para a API não ver o token da Cloudflare: `deploy/api.env` e `deploy/proxy.env` (modelos `*.env.example`).
 - **DNS:** Cloudflare.
 - E-mail: Resend, por SMTP (`smtp.resend.com`).
 - Imagens: AWS S3 com CloudFront. O S3 aceita presigned POST com `content-length-range`, que limita o upload a 4 MB; um provedor sem presigned POST não serve.
 - **Imagens:** construídas da raiz do repositório.
   - API: `apps/api/Dockerfile`. Node 24 slim, usuário `node`, `HEALTHCHECK` em `/healthz`. Leva `prisma/`, o Prisma CLI e `scripts/`, então a mesma imagem roda `npx prisma migrate deploy`, `node scripts/db-setup.ts --production`, `node dist/scripts/create-super-admin.js` e `node scripts/vapid-keys.ts`.
-  - Web: `apps/web/Dockerfile`, com `VITE_SENTRY_DSN` e `VITE_APP_RELEASE` como build args. A imagem final só tem `/dist`, que a imagem do proxy copia.
+  - Web: buildado dentro da imagem do proxy (`deploy/proxy/Dockerfile`).
   - O pacote `shared` publica `dist` e os `.graphql` de `src` (a API lê o schema em tempo de execução).
 - **Deploy:** imagens no GHCR; o GitHub Actions publica após o CI e aprovação manual, roda `prisma migrate deploy` antes de subir a nova API e faz rollback reimplantando o SHA anterior. As migrations precisam ser compatíveis com a versão anterior (adicionar, nunca remover ou renomear na mesma release).
 - Tarefas de publicação: [tasks/release](tasks/README.md#execution-order).

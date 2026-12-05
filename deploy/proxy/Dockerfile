@@ -1,9 +1,9 @@
-# Web build. Build from the repository root:
-#   docker build -f apps/web/Dockerfile -t trademerchan-web \
+# Proxy image: Caddy (with the Cloudflare DNS and rate limit modules) serving
+# the web build and proxying the API. Build from the repository root:
+#   docker build -f deploy/proxy/Dockerfile -t trademerchan-proxy \
 #     --build-arg VITE_SENTRY_DSN=... --build-arg VITE_APP_RELEASE=<git sha> .
-# The final stage only holds `dist/`; the proxy image (release/08) serves it.
 
-FROM node:24.19.0-slim AS build
+FROM node:24.19.0-slim AS web
 WORKDIR /repo
 RUN corepack enable
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
@@ -18,5 +18,13 @@ ARG VITE_APP_RELEASE=""
 ENV VITE_SENTRY_DSN=$VITE_SENTRY_DSN VITE_APP_RELEASE=$VITE_APP_RELEASE
 RUN pnpm --filter shared build && pnpm --filter web build
 
-FROM scratch
-COPY --from=build /repo/apps/web/dist /dist
+FROM caddy:2.11.9-builder-alpine AS caddy
+RUN xcaddy build \
+  --with github.com/caddy-dns/cloudflare@v0.2.4 \
+  --with github.com/mholt/caddy-ratelimit@v0.1.0
+
+FROM caddy:2.11.9-alpine
+COPY --from=caddy /usr/bin/caddy /usr/bin/caddy
+COPY deploy/proxy/Caddyfile /etc/caddy/Caddyfile
+COPY deploy/proxy/tls /etc/caddy/tls
+COPY --from=web /repo/apps/web/dist /srv

@@ -9,3 +9,6 @@ coverage
 !.env.example
 apps/api/src/generated
 packages/shared/src/generated
+
+# Production env files on the VPS (examples are committed).
+deploy/*.env

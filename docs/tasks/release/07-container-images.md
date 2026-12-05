@@ -15,7 +15,7 @@ Build the API and the web as versioned images, the same in CI and on the server.
 - Web: `pnpm --filter web build` with `VITE_SENTRY_DSN` and `VITE_APP_RELEASE` as build args; the `dist/` goes into the proxy image (release/08).
 - `.dockerignore` (node_modules, dist, .env, test results).
 - Image tags: git SHA and `latest` (applied by the deploy pipeline, release/11).
-- The web image is `FROM scratch` with only `/dist`; release/08 copies it into the Caddy image.
+- The web build moved into the proxy image in release/08 (`deploy/proxy/Dockerfile`); there is no separate web image.
 
 ## Acceptance criteria
 

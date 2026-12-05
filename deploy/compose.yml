@@ -1,0 +1,40 @@
+# Production stack on the VPS: Caddy (with the web build) and the API.
+# Postgres is managed by the provider, so it is not here.
+# Run from this folder: docker compose up -d
+name: trademerchan-prod
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "5"
+
+services:
+  proxy:
+    image: ${PROXY_IMAGE:-ghcr.io/fredericobreno/trademerchan-proxy}:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    env_file: proxy.env
+    volumes:
+      # Certificates and the ACME account: keep across deploys.
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      api:
+        condition: service_healthy
+    logging: *logging
+
+  api:
+    image: ${API_IMAGE:-ghcr.io/fredericobreno/trademerchan-api}:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    env_file: api.env
+    environment:
+      APP_RELEASE: ${IMAGE_TAG:-latest}
+    logging: *logging
+
+volumes:
+  caddy-data:
+  caddy-config:
