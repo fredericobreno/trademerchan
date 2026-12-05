@@ -9,7 +9,7 @@ How production is updated, rolled back and operated. The decisions behind it are
   - `ghcr.io/fredericobreno/trademerchan-api`
   - `ghcr.io/fredericobreno/trademerchan-proxy`
 - `~/trademerchan` on the VPS holds:
-  - `compose.yml`, copied by every deploy;
+  - `compose.yml` and `rds-ca.pem` (the RDS root CAs, for the API's TLS check of the database), copied by every deploy;
   - `api.env` and `proxy.env` (mode 600; models: `deploy/*.env.example`). Where each secret comes from and how to rotate it: [technical.md › Segredos](technical.md#produção). Edit them as `deploy` over SSH, then `docker compose up -d` to apply;
   - `.env`, written by every deploy: `IMAGE_TAG`, `API_IMAGE`, `PROXY_IMAGE` of the running version.
 
@@ -19,7 +19,7 @@ How production is updated, rolled back and operated. The decisions behind it are
 2. When CI passes, the `Deploy` workflow waits for an approval in the `production` environment (GitHub › Actions › the run › Review deployments).
 3. After the approval, the workflow:
    1. builds and pushes both images for the commit (the web gets `VITE_SENTRY_DSN` and `VITE_APP_RELEASE=<sha>`);
-   2. copies `deploy/compose.yml` to the VPS;
+   2. copies `deploy/compose.yml` and `deploy/rds-ca.pem` to the VPS;
    3. pulls the images (the VPS logs in to GHCR with the job's token and logs out after the pull);
    4. with the new API image, runs `db-setup --production` (creates the API role on the first deploy, then keeps its password in step with `api.env`) and `prisma migrate deploy`;
    5. only if both pass, starts the new version (`docker compose up -d --wait`);

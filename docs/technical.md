@@ -321,6 +321,7 @@ packages/
   - Todo recurso leva a tag `Project=trademerchan` e nome com prefixo `trademerchan-`.
 - **Banco:** RDS PostgreSQL 18 (`trademerchan-db`, `db.t4g.micro`, 20 GB gp3 criptografados), na mesma região, com backup diário e recuperação para um ponto no tempo, e proteção contra exclusão.
   - Sem IP público: o security group `trademerchan-db` aceita a porta 5432 só da VPS. O RDS exige TLS (`rds.force_ssl`), por isso o `sslmode=require`.
+  - O `pg` trata `sslmode=require` como `verify-full` e confere o certificado. As CAs raiz do RDS da região ficam em `deploy/rds-ca.pem` (do `truststore.pki.rds.amazonaws.com`), montadas na API com `NODE_EXTRA_CA_CERTS`. A instância usa a CA `rds-ca-rsa2048-g1`.
   - Usuário admin `dbadmin`, com a senha gerada e trocada pelo RDS no Secrets Manager (console › Secrets Manager › o segredo `rds!db-…`).
   - Retenção do backup: 1 dia, o máximo do Free plan da AWS. Ao passar para o plano pago, subir para 7 dias.
   - O usuário admin do provedor não é superuser. Com ele, crie o role de migração (`trademerchan`, `LOGIN CREATEROLE`) e o banco com esse role como dono, para que ele seja dono das tabelas e do schema `public`.

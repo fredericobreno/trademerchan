@@ -33,6 +33,11 @@ services:
     env_file: api.env
     environment:
       APP_RELEASE: ${IMAGE_TAG:-latest}
+      # node-postgres verifies the server certificate even with
+      # sslmode=require; the RDS root CAs are not in Node's default store.
+      NODE_EXTRA_CA_CERTS: /etc/ssl/rds-ca.pem
+    volumes:
+      - ./rds-ca.pem:/etc/ssl/rds-ca.pem:ro
     logging: *logging
 
 volumes:
