@@ -132,7 +132,8 @@ Tasks in the same step can be done in parallel.
 - **CEP lookup provider** (`branches/02`, `clients/01`): suggestion is ViaCEP, called from the web (no key).
 - **Import file upload** (`imports/02`): suggestion is a REST endpoint `POST /imports` (multipart, same auth guard) instead of GraphQL upload, to avoid an extra dependency and the CSRF preflight header.
 - **Client order history for the OPERATOR** (`orders/03`): whether an order of another OPERATOR opens read-only from the client history. Suggestion: yes, read-only, without actions.
-- **Production domain** (`release/09`): still open. Hosting, S3/CDN, DNS, e-mail and error tracking are decided in [technical.md › Produção](../technical.md#produção).
+- **Production domain** (`release/09`): `trademerchanbr.com.br`. S3/CDN, DNS, e-mail and error tracking are decided in [technical.md › Produção](../technical.md#produção).
+- **VPS and managed Postgres provider** (`release/09`): AWS `us-east-2` (EC2 + RDS), see [technical.md › Produção](../technical.md#produção).
 
 ## Out of scope
 

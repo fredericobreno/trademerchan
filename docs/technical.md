@@ -313,8 +313,16 @@ packages/
 ### Produção
 
 - Um único ambiente: produção.
-- **Hospedagem:** uma VPS (Hetzner ou DigitalOcean) com Docker Compose rodando o Caddy (com o build do web) e a API, em uma única instância (o PubSub do tempo real fica em memória).
-- **Banco:** Postgres 18 gerenciado pelo provedor, na mesma região, com backup diário e recuperação para um ponto no tempo.
+- **Domínio:** `trademerchanbr.com.br`. Tenants em `<subdomínio>.trademerchanbr.com.br`, portal em `admin.trademerchanbr.com.br`. O domínio raiz não é servido.
+- **Hospedagem:** AWS, região `us-east-2` (Ohio), numa conta só do TradeMerchan. Ohio em vez de São Paulo pelo custo (cerca de 40% menor), ao preço de ~120-150 ms de latência por requisição a partir do Brasil; as imagens saem do CloudFront, perto do usuário.
+  - Uma VPS (EC2 `t3.micro`, Ubuntu 24.04, x86 porque o CI gera imagens amd64, IP fixo) com Docker Compose rodando o Caddy (com o build do web) e a API, em uma única instância (o PubSub do tempo real fica em memória). CPU credits `standard`, para não haver cobrança extra por CPU.
+  - O primeiro boot roda `deploy/vps-init.sh` (user data): Docker e o plugin compose, usuário `deploy` (grupo `docker`, sem sudo), SSH só por chave e sem root, atualizações de segurança automáticas (reboot às 07:00 UTC se preciso) e 2 GB de swap. O usuário `ubuntu` é o admin (sudo).
+  - Firewall (security group `trademerchan-vps`): só 22, 80 e 443 (TCP e UDP, para HTTP/3).
+  - Todo recurso leva a tag `Project=trademerchan` e nome com prefixo `trademerchan-`.
+- **Banco:** RDS PostgreSQL 18 (`trademerchan-db`, `db.t4g.micro`, 20 GB gp3 criptografados), na mesma região, com backup diário e recuperação para um ponto no tempo, e proteção contra exclusão.
+  - Sem IP público: o security group `trademerchan-db` aceita a porta 5432 só da VPS. O RDS exige TLS (`rds.force_ssl`), por isso o `sslmode=require`.
+  - Usuário admin `dbadmin`, com a senha gerada e trocada pelo RDS no Secrets Manager (console › Secrets Manager › o segredo `rds!db-…`).
+  - Retenção do backup: 1 dia, o máximo do Free plan da AWS. Ao passar para o plano pago, subir para 7 dias.
   - O usuário admin do provedor não é superuser. Com ele, crie o role de migração (`trademerchan`, `LOGIN CREATEROLE`) e o banco com esse role como dono, para que ele seja dono das tabelas e do schema `public`.
   - Role da API, caminho 1: `db:setup --production` (ou com `NODE_ENV=production`), com `MIGRATION_DATABASE_URL` e `DATABASE_URL` de produção. Cria `trademerchan_app` com só `LOGIN` e senha, dá `CONNECT` e não cria o banco de testes.
   - Caminho 2, se o provedor não permitir `CREATEROLE`: crie `trademerchan_app` no console do provedor, sem nenhum outro atributo, e rode `db:setup --production` do mesmo jeito: ele só atualiza a senha, confere os atributos e dá o `CONNECT`.
@@ -334,6 +342,9 @@ packages/
 - **DNS:** Cloudflare.
 - E-mail: Resend, por SMTP (`smtp.resend.com`).
 - Imagens: AWS S3 com CloudFront. O S3 aceita presigned POST com `content-length-range`, que limita o upload a 4 MB; um provedor sem presigned POST não serve.
+  - Bucket privado (`trademerchan-uploads-<conta>`), com versionamento e CORS de `POST` para `https://*.trademerchanbr.com.br`. A leitura pública passa só pelo CloudFront (Origin Access Control).
+  - Sem access key: a API usa o IAM role da VPS (`trademerchan-vps`, só `s3:PutObject` no bucket), lido pelo metadata da instância (IMDSv2, hop limit 2 para alcançar o container). Por isso, sem `S3_ENDPOINT` e sem `AWS_ACCESS_KEY_ID`, o `StorageService` usa a cadeia padrão de credenciais da AWS.
+  - O presigned POST vai para `https://s3.us-east-2.amazonaws.com/<bucket>` (path style), que é o host em `CSP_CONNECT_SRC`.
 - **Imagens:** construídas da raiz do repositório.
   - API: `apps/api/Dockerfile`. Node 24 slim, usuário `node`, `HEALTHCHECK` em `/healthz`. Leva `prisma/`, o Prisma CLI e `scripts/`, então a mesma imagem roda `npx prisma migrate deploy`, `node scripts/db-setup.ts --production`, `node dist/scripts/create-super-admin.js` e `node scripts/vapid-keys.ts`.
   - Web: buildado dentro da imagem do proxy (`deploy/proxy/Dockerfile`).
@@ -357,4 +368,4 @@ packages/
 
 ## Em aberto
 
-- Domínio de produção.
+- Nada no momento.
