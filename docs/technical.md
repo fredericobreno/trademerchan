@@ -326,7 +326,7 @@ packages/
   - O usuário admin do provedor não é superuser. Com ele, crie o role de migração (`trademerchan`, `LOGIN CREATEROLE`) e o banco com esse role como dono, para que ele seja dono das tabelas e do schema `public`.
   - Role da API, caminho 1: `db:setup --production` (ou com `NODE_ENV=production`), com `MIGRATION_DATABASE_URL` e `DATABASE_URL` de produção. Cria `trademerchan_app` com só `LOGIN` e senha, dá `CONNECT` e não cria o banco de testes.
   - Caminho 2, se o provedor não permitir `CREATEROLE`: crie `trademerchan_app` no console do provedor, sem nenhum outro atributo, e rode `db:setup --production` do mesmo jeito: ele só atualiza a senha, confere os atributos e dá o `CONNECT`.
-  - Ordem na primeira vez: `db:setup --production`, depois `pnpm --filter api release` (`prisma migrate deploy` com `MIGRATION_DATABASE_URL`), porque as migrations dão grant ao role da API. O deploy roda `release` antes de subir a nova API.
+  - Ordem: `db:setup --production`, depois `prisma migrate deploy` (com `MIGRATION_DATABASE_URL`), porque as migrations dão grant ao role da API. O deploy roda os dois, nessa ordem, antes de subir a nova API; o `db-setup` é idempotente.
   - `db:seed` recusa rodar com `NODE_ENV=production`.
   - O role de migração não é superuser, então o `FORCE ROW LEVEL SECURITY` vale para ele também: uma migration que mexe em dados de tabela com `tenant_id` precisa definir `app.tenant_id` para cada tenant.
   - SUPER_ADMIN: no container da API, `node dist/scripts/create-super-admin.js --name "<nome>" --email <e-mail>`. A senha é pedida no terminal; não passe `SUPER_ADMIN_PASSWORD` na linha de comando, que fica no histórico do shell.
@@ -357,7 +357,7 @@ packages/
   - API: `apps/api/Dockerfile`. Node 24 slim, usuário `node`, `HEALTHCHECK` em `/healthz`. Leva `prisma/`, o Prisma CLI e `scripts/`, então a mesma imagem roda `npx prisma migrate deploy`, `node scripts/db-setup.ts --production`, `node dist/scripts/create-super-admin.js` e `node scripts/vapid-keys.ts`.
   - Web: buildado dentro da imagem do proxy (`deploy/proxy/Dockerfile`).
   - O pacote `shared` publica `dist` e os `.graphql` de `src` (a API lê o schema em tempo de execução).
-- **Deploy:** imagens no GHCR; o GitHub Actions publica após o CI e aprovação manual, roda `prisma migrate deploy` antes de subir a nova API e faz rollback reimplantando o SHA anterior. As migrations precisam ser compatíveis com a versão anterior (adicionar, nunca remover ou renomear na mesma release).
+- **Deploy:** imagens no GHCR; o GitHub Actions publica após o CI e aprovação manual, roda `db-setup --production` e `prisma migrate deploy` antes de subir a nova API e faz rollback reimplantando o SHA anterior. As migrations precisam ser compatíveis com a versão anterior (adicionar, nunca remover ou renomear na mesma release).
 - Tarefas de publicação: [tasks/release](tasks/README.md#execution-order).
 - Rastreio de erros: GlitchTip (protocolo do Sentry). A API usa `@sentry/node` e o web `@sentry/react`, ligados só com `SENTRY_DSN` (API) e `VITE_SENTRY_DSN` (web). Vão só erros inesperados, com a tag do subdomínio; sem dados pessoais, tracing ou replay. O GlitchTip é o plano hospedado (glitchtip.com), com um projeto para a API e outro para o web.
 

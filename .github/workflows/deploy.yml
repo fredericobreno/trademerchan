@@ -1,0 +1,131 @@
+name: Deploy
+
+# After CI passes on main, or by hand for a given commit (rollback). The
+# production environment requires an approval before the job starts.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: Full commit SHA to deploy (rollback); empty = latest main
+        required: false
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Build and deploy
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: production
+      url: https://admin.${{ vars.APP_BASE_DOMAIN }}
+    env:
+      SHA: ${{ inputs.sha || github.event.workflow_run.head_sha || github.sha }}
+      API_IMAGE: ghcr.io/${{ github.repository_owner }}/trademerchan-api
+      PROXY_IMAGE: ghcr.io/${{ github.repository_owner }}/trademerchan-proxy
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SHA }}
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/setup-buildx-action@v3
+
+      # A rollback reuses the images already pushed for that SHA.
+      - name: Check existing images
+        id: existing
+        run: |
+          if docker manifest inspect "$API_IMAGE:$SHA" >/dev/null 2>&1 \
+            && docker manifest inspect "$PROXY_IMAGE:$SHA" >/dev/null 2>&1; then
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build and push the API image
+        if: steps.existing.outputs.found != 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/api/Dockerfile
+          push: true
+          tags: ${{ env.API_IMAGE }}:${{ env.SHA }},${{ env.API_IMAGE }}:latest
+          cache-from: type=gha,scope=api
+          cache-to: type=gha,scope=api,mode=max
+
+      - name: Build and push the proxy image
+        if: steps.existing.outputs.found != 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deploy/proxy/Dockerfile
+          push: true
+          build-args: |
+            VITE_SENTRY_DSN=${{ vars.VITE_SENTRY_DSN }}
+            VITE_APP_RELEASE=${{ env.SHA }}
+          tags: ${{ env.PROXY_IMAGE }}:${{ env.SHA }},${{ env.PROXY_IMAGE }}:latest
+          cache-from: type=gha,scope=proxy
+          cache-to: type=gha,scope=proxy,mode=max
+
+      - name: Configure SSH
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          printf 'Host vps\n  HostName %s\n  User deploy\n  IdentityFile ~/.ssh/id_deploy\n' \
+            "${{ secrets.SSH_HOST }}" > ~/.ssh/config
+
+      - name: Copy the compose file
+        run: scp deploy/compose.yml vps:trademerchan/compose.yml
+
+      # Migrations run with the new image before it replaces the old one; if
+      # they fail, the script stops and the old version keeps running.
+      # The VPS pulls with this job's GITHUB_TOKEN (valid only while the job
+      # runs) and logs out right after, so no registry token lives there.
+      - name: Migrate and start the new version
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          printf '%s' "$GHCR_TOKEN" | ssh vps docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          ssh vps bash -s -- "$SHA" "$API_IMAGE" "$PROXY_IMAGE" <<'REMOTE'
+          set -euo pipefail
+          cd ~/trademerchan
+          printf 'IMAGE_TAG=%s\nAPI_IMAGE=%s\nPROXY_IMAGE=%s\n' "$1" "$2" "$3" > .env.next
+          docker compose --env-file .env.next pull
+          docker logout ghcr.io
+          # Creates the API role on the first deploy, then keeps its password
+          # in step with api.env. The migrations grant to this role.
+          docker compose --env-file .env.next run --rm --no-deps api node scripts/db-setup.ts --production
+          docker compose --env-file .env.next run --rm --no-deps api node_modules/.bin/prisma migrate deploy
+          mv .env.next .env
+          docker compose up -d --wait --remove-orphans
+          REMOTE
+
+      # Usually answers at once; the first deploy also waits for Caddy to get
+      # the wildcard certificate over DNS-01, which can take a minute or two.
+      - name: Wait for the health check
+        run: |
+          for i in $(seq 1 36); do
+            if curl -fsS "https://admin.${{ vars.APP_BASE_DOMAIN }}/healthz"; then exit 0; fi
+            sleep 5
+          done
+          echo "No healthy answer in 3 min" >&2
+          exit 1
