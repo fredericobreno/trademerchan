@@ -38,18 +38,23 @@ export class StorageService {
   constructor(config: ConfigService) {
     const accessKeyId = config.get<string>('AWS_ACCESS_KEY_ID');
     const secretAccessKey = config.get<string>('AWS_SECRET_ACCESS_KEY');
+    const endpoint = config.get<string>('S3_ENDPOINT');
     this.client = new S3Client({
-      endpoint: config.get<string>('S3_ENDPOINT'),
+      endpoint,
       region: config.getOrThrow<string>('S3_REGION'),
       forcePathStyle: true,
+      // Explicit keys win. Without them: anonymous for a local S3 (endpoint
+      // set), else the AWS default chain (the IAM role of the VPS).
       ...(accessKeyId && secretAccessKey
         ? { credentials: { accessKeyId, secretAccessKey } }
-        : {
-            credentials: {
-              accessKeyId: 'anonymous',
-              secretAccessKey: 'anonymous',
-            },
-          }),
+        : endpoint
+          ? {
+              credentials: {
+                accessKeyId: 'anonymous',
+                secretAccessKey: 'anonymous',
+              },
+            }
+          : {}),
     });
     this.bucket = config.getOrThrow<string>('S3_BUCKET');
     this.publicUrl = config
