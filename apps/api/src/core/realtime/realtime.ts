@@ -42,6 +42,13 @@ export const realtimeAuth: {
   authenticate: async () => null,
 };
 
+/**
+ * Close code when the access token expires. A private code (4000-4399): the
+ * graphql-ws client treats 4401 (Unauthorized) as fatal and would never
+ * reconnect, so real time would stop after 15 min.
+ */
+export const TOKEN_EXPIRED_CLOSE_CODE = 4000;
+
 export const onConnect = async (ctx: {
   connectionParams?: Record<string, unknown>;
   extra: unknown;
@@ -58,7 +65,10 @@ export const onConnect = async (ctx: {
   // The access token lives 15 min: close then; the client reconnects with a
   // renewed token.
   const ms = Math.max(0, result.expiresAt - Date.now());
-  setTimeout(() => extra.socket.close(4401, 'Token expired'), ms).unref();
+  setTimeout(
+    () => extra.socket.close(TOKEN_EXPIRED_CLOSE_CODE, 'Token expired'),
+    ms,
+  ).unref();
   return true;
 };
 

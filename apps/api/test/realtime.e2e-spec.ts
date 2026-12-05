@@ -2,8 +2,14 @@ import { randomUUID } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
 import type { INestApplication } from '@nestjs/common';
 import { type Client, createClient } from 'graphql-ws';
+import { decodeJwt } from 'jose';
 import type { App } from 'supertest/types.js';
 import WebSocket from 'ws';
+import { TOKEN_EXPIRED_CLOSE_CODE } from '../src/core/realtime/realtime.js';
+import {
+  type AccessClaims,
+  signAccessToken,
+} from '../src/features/auth/jwt.js';
 import {
   createApp,
   gqlClient,
@@ -113,6 +119,51 @@ describe('real time (e2e)', () => {
       { data: { orderChanged: { number: 1042, status: 'AWAITING_APPROVAL' } } },
     ]);
     expect(norte.received).toEqual([]);
+  });
+
+  it('closes the socket when the token expires and the client reconnects', async () => {
+    const carla = await sessionIn(
+      gql,
+      'carla@aurora.com.br',
+      SEED.branches.centro,
+    );
+    // Same claims as Carla's token, but expiring in 1 s.
+    const claims = decodeJwt(carla.token) as unknown as AccessClaims;
+    const shortToken = await signAccessToken(
+      new TextEncoder().encode(process.env.JWT_SECRET),
+      claims,
+      1,
+    );
+    const tokens = [shortToken, carla.token];
+    const closeCodes: number[] = [];
+    let connections = 0;
+    const errors: unknown[] = [];
+    const client = createClient({
+      url,
+      webSocketImpl: socketFor('aurora'),
+      connectionParams: () => ({
+        authorization: `Bearer ${tokens.shift() ?? carla.token}`,
+      }),
+      retryAttempts: 3,
+      retryWait: async () => {},
+      on: {
+        connected: () => {
+          connections += 1;
+        },
+        closed: (event) => {
+          closeCodes.push((event as { code: number }).code);
+        },
+      },
+    });
+    clients.push(client);
+    client.subscribe(
+      { query: 'subscription { notificationAdded { title } }' },
+      { next: () => {}, error: (e) => errors.push(e), complete: () => {} },
+    );
+    await settle(2500);
+    expect(closeCodes).toEqual([TOKEN_EXPIRED_CLOSE_CODE]);
+    expect(connections).toBe(2);
+    expect(errors).toEqual([]);
   });
 
   it('refuses OPERATORs, foreign tokens and missing tokens', async () => {

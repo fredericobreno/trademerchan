@@ -271,7 +271,7 @@ packages/
 - Usado na lista de pedidos do BACK_OFFICE e na central de notificações.
 - Com uma instância da API, PubSub em memória. Com mais de uma, Postgres `LISTEN/NOTIFY`, sem adicionar Redis.
 - O proxy do subdomínio do tenant precisa encaminhar WebSocket.
-- A autenticação vai no `connectionParams`. A conexão precisa tratar a expiração do access token de 15 min.
+- A autenticação vai no `connectionParams`. Quando o access token de 15 min expira, a API fecha o socket com o código `4000` e o cliente reconecta com um token renovado. Não use `4401`: o cliente `graphql-ws` trata esse código como fatal e não reconecta.
 
 ### Arquivos
 
